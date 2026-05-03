@@ -1,0 +1,1601 @@
+{
+  "nivel": 1,
+  "titulo": "Linux Basico - Sobreviviendo en Rocky",
+  "subtitulo": "Filesystem, permisos, usuarios, procesos, systemd, networking",
+  "duracionEstimadaSemanas": 4,
+  "modulos": [
+    {
+      "id": "1.1",
+      "titulo": "Primeros pasos",
+      "descripcion": "Conceptos fundamentales de Linux y los primeros comandos para no perderte en una shell de Rocky.",
+      "duracionDias": 3,
+      "lecciones": [
+        {
+          "id": "1.1.1",
+          "titulo": "Que es Linux y por que Rocky",
+          "tipo": "teoria",
+          "duracionMin": 10,
+          "contenido": {
+            "introduccion": "Linux no es un programa sino un kernel: el nucleo que habla directamente con el hardware. Lo que llamamos 'distribucion' (Ubuntu, Debian, Rocky, Fedora) es ese kernel mas un conjunto de herramientas y politicas que conforman un sistema operativo completo.\n\nRocky Linux es una distribucion 'enterprise grade' compatible bit-a-bit con Red Hat Enterprise Linux (RHEL). Cuando una empresa como SEDAPAL despliega servidores serios, usa RHEL o un clon como Rocky o AlmaLinux. Aprender Rocky es aprender Red Hat: misma estructura, mismo gestor de paquetes (dnf/rpm), mismas herramientas (systemd, firewalld, SELinux).",
+            "secciones": [
+              {
+                "titulo": "Por que enterprise importa",
+                "texto": "Las distros enterprise priorizan estabilidad sobre novedad. Rocky 9 trae Linux 5.14 (no el ultimo) porque ese kernel esta probado y soportado hasta 2032. Eso significa que el codigo que escribas hoy seguira funcionando en 8 anios. En contraste con Ubuntu que cambia versiones cada 6 meses, Rocky te da un 'standstill controlado'."
+              },
+              {
+                "titulo": "El stack de Rocky 9",
+                "texto": "kernel Linux + systemd (init/services) + dnf (gestor de paquetes) + firewalld + SELinux (seguridad obligatoria) + bash (shell por defecto). Vas a interactuar con todos estos a lo largo del nivel."
+              },
+              {
+                "titulo": "Como saber donde estoy",
+                "texto": "El comando 'cat /etc/os-release' te dice exactamente que distro y version corres. En Rocky 9 deberias ver: NAME='Rocky Linux', VERSION='9.3 (Blue Onyx)'. En el simulador puedes probarlo ahora si quieres adelantarte."
+              }
+            ],
+            "puntosClave": [
+              "Linux = kernel; Rocky = distribucion completa basada en RHEL",
+              "Rocky 9 sirve hasta 2032 = software estable y soportado a largo plazo",
+              "El stack tipico: systemd + dnf + firewalld + SELinux + bash",
+              "/etc/os-release es la fuente canonica para identificar la distro"
+            ]
+          }
+        },
+        {
+          "id": "1.1.2",
+          "titulo": "Tu primer login y el prompt explicado",
+          "tipo": "teoria",
+          "duracionMin": 10,
+          "contenido": {
+            "introduccion": "Cuando inicias sesion en Rocky aparece algo asi: '[kolh@rocky-vm ~]$'. Ese pequenio texto se llama 'prompt' y te da informacion en cada caracter.",
+            "secciones": [
+              {
+                "titulo": "Anatomia del prompt",
+                "texto": "[USER@HOSTNAME CWD]SYMBOL\n\n- USER: tu nombre de usuario (kolh).\n- HOSTNAME: nombre de la maquina (rocky-vm).\n- CWD: el directorio actual abreviado. '~' significa tu HOME (/home/kolh). Si estas en /etc, veras 'etc'.\n- SYMBOL: '$' si eres usuario normal, '#' si eres root."
+              },
+              {
+                "titulo": "El simbolo importa",
+                "texto": "Si ves '#' en lugar de '$', estas operando como root y cualquier comando puede destruir el sistema. Habito profesional: antes de pulsar Enter en un comando peligroso, mira el prompt. Si dice '#', respira y reflexiona."
+              },
+              {
+                "titulo": "Personalizar el prompt",
+                "texto": "El prompt se controla con la variable PS1 en .bashrc. Mas adelante (modulo 1.8) veras como editar ese archivo. Por ahora basta con saber que NO es decorativo: es la primera linea de defensa contra errores."
+              }
+            ],
+            "puntosClave": [
+              "[user@host cwd]$ -> usuario normal",
+              "[user@host cwd]# -> root, con poder destructivo",
+              "El simbolo final NO es decorativo: te dice tu rol",
+              "~ es atajo para tu HOME (normalmente /home/USUARIO)"
+            ]
+          }
+        },
+        {
+          "id": "1.1.3",
+          "titulo": "Comandos esenciales: pwd, whoami, ls, cd",
+          "tipo": "practica",
+          "duracionMin": 25,
+          "contenido": {
+            "introduccion": "Los cuatro comandos que mas vas a usar el resto de tu vida. Ninguno toma argumentos obligatorios, pero todos aceptan flags utiles.",
+            "comandos": [
+              { "cmd": "pwd", "desc": "Print Working Directory: imprime el directorio actual" },
+              { "cmd": "whoami", "desc": "Imprime el usuario efectivo (importante despues de su/sudo)" },
+              { "cmd": "ls", "desc": "List: lista contenido del directorio" },
+              { "cmd": "ls -l", "desc": "Long format: una linea por entrada con permisos, owner, size, fecha" },
+              { "cmd": "ls -a", "desc": "All: incluye archivos ocultos (los que empiezan con .)" },
+              { "cmd": "ls -la", "desc": "Combinado: long + ocultos. El mas usado en debugging" },
+              { "cmd": "cd /ruta", "desc": "Change Directory: navega a una ruta absoluta" },
+              { "cmd": "cd carpeta", "desc": "Navega a una ruta relativa al directorio actual" },
+              { "cmd": "cd ..", "desc": "Sube un nivel" },
+              { "cmd": "cd ~ o solo cd", "desc": "Vuelve a tu HOME" },
+              { "cmd": "cd -", "desc": "Vuelve al directorio anterior (toggle)" }
+            ],
+            "advertencias": [
+              "ls sin -a NO muestra archivos que empiezan con punto. Muchos archivos de configuracion son ocultos.",
+              "cd a un archivo (no directorio) da 'Not a directory'. cd solo navega entre carpetas."
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1",
+              "tarea": "Imprime tu directorio actual y luego tu nombre de usuario.",
+              "escenarioInicial": "ejercicio-1.1.3-01",
+              "validacion": {
+                "tipo": "comando-ejecutado",
+                "esperado": ["pwd", "whoami"]
+              },
+              "tip": "Son dos comandos que no toman argumentos. Ejecutalos uno tras otro.",
+              "solucion": "pwd\nwhoami"
+            },
+            {
+              "id": "ej2",
+              "tarea": "Navega al directorio /etc usando una ruta absoluta.",
+              "escenarioInicial": "ejercicio-1.1.3-02",
+              "validacion": {
+                "tipo": "estado-fs",
+                "esperado": { "shellState.cwd": "/etc" }
+              },
+              "tip": "cd /ruta es la forma absoluta. No olvides la barra inicial.",
+              "solucion": "cd /etc"
+            },
+            {
+              "id": "ej3",
+              "tarea": "Estando en /etc, vuelve a tu HOME usando un atajo (no escribas /home/kolh).",
+              "escenarioInicial": "ejercicio-1.1.3-03",
+              "validacion": {
+                "tipo": "estado-fs",
+                "esperado": { "shellState.cwd": "/home/kolh" }
+              },
+              "tip": "Hay tres formas: cd sin args, cd ~, o cd $HOME. Cualquiera vale.",
+              "solucion": "cd ~"
+            },
+            {
+              "id": "ej4",
+              "tarea": "Lista todos los archivos de tu HOME, INCLUYENDO los ocultos, en formato largo.",
+              "escenarioInicial": "ejercicio-1.1.3-04",
+              "validacion": {
+                "tipo": "comando-ejecutado",
+                "esperado": "ls -la"
+              },
+              "tip": "Combina dos flags. Recuerda que se pueden agrupar tras un solo guion.",
+              "solucion": "ls -la"
+            },
+            {
+              "id": "ej5",
+              "tarea": "Navega al directorio /var/log e imprime tu posicion para confirmarlo.",
+              "escenarioInicial": "ejercicio-1.1.3-05",
+              "validacion": {
+                "tipo": "estado-fs",
+                "esperado": { "shellState.cwd": "/var/log" }
+              },
+              "tip": "Es un cd seguido de pwd para que veas el resultado.",
+              "solucion": "cd /var/log\npwd"
+            }
+          ]
+        },
+        {
+          "id": "1.1.4",
+          "titulo": "Estructura del filesystem (FHS)",
+          "tipo": "teoria",
+          "duracionMin": 15,
+          "contenido": {
+            "introduccion": "El Filesystem Hierarchy Standard (FHS) define que va donde en cualquier Linux serio. No es decoracion: cada carpeta del root tiene un proposito claro y romper la convencion rompe scripts, paquetes y diagnosticos.",
+            "secciones": [
+              {
+                "titulo": "Las carpetas que mas veras",
+                "texto": "/        raiz, todo cuelga de aqui\n/etc     configuracion del sistema (texto plano, editable como root)\n/home    directorios personales de usuarios (/home/kolh, /home/maria)\n/root    HOME del usuario root (NO va en /home)\n/var     datos variables: logs, caches, mails, bases de datos\n/var/log donde viven los logs (messages, secure, dnf.log)\n/usr     programas instalados (no tocar a mano; es de paquetes)\n/usr/bin binarios para usuarios normales (ls, cat, ssh)\n/usr/sbin binarios para admin (useradd, firewall-cmd)\n/tmp     temporales, se borra periodicamente\n/proc    pseudo-FS con info del kernel (cpuinfo, meminfo)\n/sys     pseudo-FS con info de hardware\n/dev     dispositivos (disco, terminales, /dev/null)"
+              },
+              {
+                "titulo": "Por que /var importa para IA",
+                "texto": "Cuando despliegues servicios de IA (Ollama, vLLM) en niveles posteriores, sus datos viviran en /var/lib/<servicio>. Sus logs en /var/log/. Saber estas convenciones te ahorra horas de busqueda."
+              },
+              {
+                "titulo": "Symlinks historicos",
+                "texto": "En Rocky 9, /bin es un symlink a /usr/bin (lo mismo /sbin -> /usr/sbin, /lib -> /usr/lib). Esto se llama 'usr merge'. Si haces 'ls -l /bin' veras la flecha. Para tu codigo da igual que escribas /bin/bash o /usr/bin/bash; ambos funcionan."
+              }
+            ],
+            "puntosClave": [
+              "/etc = configuracion del sistema",
+              "/home/<user> = HOME de usuarios; /root = HOME de root",
+              "/var/log = donde busques cuando algo falla",
+              "/usr es manejado por dnf; no edites a mano",
+              "/proc y /sys NO son archivos reales: son ventanas al kernel"
+            ]
+          }
+        },
+        {
+          "id": "1.1.5",
+          "titulo": "Quiz: fundamentos",
+          "tipo": "quiz",
+          "duracionMin": 5,
+          "contenido": {
+            "intro": "Cinco preguntas para confirmar que el modulo 1.1 quedo claro.",
+            "preguntas": [
+              {
+                "id": "q1",
+                "texto": "Si el prompt termina con '#', estas operando como:",
+                "opciones": [
+                  { "id": "A", "texto": "Usuario normal" },
+                  { "id": "B", "texto": "Usuario root con poder destructivo" },
+                  { "id": "C", "texto": "Usuario invitado de solo lectura" },
+                  { "id": "D", "texto": "El prompt no significa nada particular" }
+                ],
+                "respuesta": "B",
+                "explicacion": "El simbolo # indica que tienes UID 0 (root). Cualquier comando puede modificar el sistema entero."
+              },
+              {
+                "id": "q2",
+                "texto": "Donde viven los logs del sistema?",
+                "opciones": [
+                  { "id": "A", "texto": "/etc/log" },
+                  { "id": "B", "texto": "/usr/log" },
+                  { "id": "C", "texto": "/var/log" },
+                  { "id": "D", "texto": "/home/log" }
+                ],
+                "respuesta": "C",
+                "explicacion": "/var contiene datos variables: logs, caches, colas. /var/log es el directorio canonico para logs."
+              },
+              {
+                "id": "q3",
+                "texto": "Que muestra 'ls -a' que 'ls' no muestra?",
+                "opciones": [
+                  { "id": "A", "texto": "Archivos del sistema" },
+                  { "id": "B", "texto": "Archivos cuyo nombre empieza con punto" },
+                  { "id": "C", "texto": "Archivos ejecutables" },
+                  { "id": "D", "texto": "Symlinks" }
+                ],
+                "respuesta": "B",
+                "explicacion": "Los archivos ocultos en Unix son simplemente los que empiezan con '.' (.bashrc, .ssh). No tienen un atributo especial."
+              },
+              {
+                "id": "q4",
+                "texto": "Cual es el HOME del usuario root en Rocky?",
+                "opciones": [
+                  { "id": "A", "texto": "/home/root" },
+                  { "id": "B", "texto": "/root" },
+                  { "id": "C", "texto": "/admin" },
+                  { "id": "D", "texto": "/" }
+                ],
+                "respuesta": "B",
+                "explicacion": "Por convencion, root NO esta en /home (ese filesystem puede no estar disponible al boot). Su HOME es /root."
+              },
+              {
+                "id": "q5",
+                "texto": "Que comando devuelve la version exacta de Rocky que corres?",
+                "opciones": [
+                  { "id": "A", "texto": "uname -a" },
+                  { "id": "B", "texto": "cat /etc/os-release" },
+                  { "id": "C", "texto": "version" },
+                  { "id": "D", "texto": "rocky --version" }
+                ],
+                "respuesta": "B",
+                "explicacion": "/etc/os-release es estandar en distros modernas y contiene NAME, VERSION, ID. uname -a muestra info del kernel, que es diferente."
+              }
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "id": "1.2",
+      "titulo": "Archivos y directorios",
+      "descripcion": "Manipulacion completa de archivos y directorios: crear, copiar, mover, borrar, ver contenido y buscar.",
+      "duracionDias": 4,
+      "lecciones": [
+        {
+          "id": "1.2.1",
+          "titulo": "Crear y borrar (mkdir, touch, rm, rmdir)",
+          "tipo": "practica",
+          "duracionMin": 25,
+          "contenido": {
+            "introduccion": "Crear archivos vacios y carpetas es trivial. Borrar es donde la gente se quema: rm es definitivo, no hay papelera, no hay 'undo'.",
+            "comandos": [
+              { "cmd": "mkdir nombre", "desc": "Crea un directorio" },
+              { "cmd": "mkdir -p a/b/c", "desc": "Crea toda la cadena de padres si no existen" },
+              { "cmd": "touch archivo", "desc": "Crea archivo vacio (o actualiza mtime si existe)" },
+              { "cmd": "rmdir vacio", "desc": "Borra directorio SOLO si esta vacio" },
+              { "cmd": "rm archivo", "desc": "Borra archivo (no directorio)" },
+              { "cmd": "rm -r dir", "desc": "Recursivo: borra dir y todo lo de adentro" },
+              { "cmd": "rm -f archivo", "desc": "Force: no falla si no existe, no pregunta" },
+              { "cmd": "rm -rf dir", "desc": "El comando mas peligroso de Linux. Sin red de seguridad." }
+            ],
+            "advertencias": [
+              "Nunca, nunca escribas 'rm -rf' sin mirar dos veces que ruta sigue. Hubo un bug famoso en Steam de Linux que ejecuto 'rm -rf /' y borro discos enteros.",
+              "Rocky moderno protege '/' explicitamente, pero 'rm -rf $VARIABLE' donde la variable esta vacia ('rm -rf /home') sigue siendo letal."
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1",
+              "tarea": "Crea el directorio /tmp/practica.",
+              "escenarioInicial": "ejercicio-1.2.1-01",
+              "validacion": {
+                "tipo": "estado-fs",
+                "esperado": { "fs.exists:/tmp/practica": true, "fs.type:/tmp/practica": "dir" }
+              },
+              "tip": "mkdir + ruta absoluta.",
+              "solucion": "mkdir /tmp/practica"
+            },
+            {
+              "id": "ej2",
+              "tarea": "Crea de un solo comando la cadena /tmp/proyectos/web/static (con todos los padres).",
+              "escenarioInicial": "ejercicio-1.2.1-02",
+              "validacion": {
+                "tipo": "estado-fs",
+                "esperado": { "fs.exists:/tmp/proyectos/web/static": true, "fs.type:/tmp/proyectos/web/static": "dir" }
+              },
+              "tip": "El flag -p crea los padres faltantes.",
+              "solucion": "mkdir -p /tmp/proyectos/web/static"
+            },
+            {
+              "id": "ej3",
+              "tarea": "Dentro de /tmp/practica, crea tres archivos vacios: a.txt, b.txt y c.txt (en un solo comando).",
+              "escenarioInicial": "ejercicio-1.2.1-03",
+              "validacion": {
+                "tipo": "estado-fs",
+                "esperado": {
+                  "fs.exists:/tmp/practica/a.txt": true,
+                  "fs.exists:/tmp/practica/b.txt": true,
+                  "fs.exists:/tmp/practica/c.txt": true
+                }
+              },
+              "tip": "touch acepta multiples nombres separados por espacio.",
+              "solucion": "touch /tmp/practica/a.txt /tmp/practica/b.txt /tmp/practica/c.txt"
+            },
+            {
+              "id": "ej4",
+              "tarea": "Borra solo el archivo /tmp/practica/b.txt (deja los otros dos).",
+              "escenarioInicial": "ejercicio-1.2.1-04",
+              "validacion": {
+                "tipo": "estado-fs",
+                "esperado": {
+                  "fs.exists:/tmp/practica/a.txt": true,
+                  "fs.exists:/tmp/practica/b.txt": false,
+                  "fs.exists:/tmp/practica/c.txt": true
+                }
+              },
+              "tip": "rm sin flags borra archivos individuales.",
+              "solucion": "rm /tmp/practica/b.txt"
+            },
+            {
+              "id": "ej5",
+              "tarea": "Borra el directorio /tmp/proyectos completo, incluyendo todo lo que contiene.",
+              "escenarioInicial": "ejercicio-1.2.1-05",
+              "validacion": {
+                "tipo": "estado-fs",
+                "esperado": { "fs.exists:/tmp/proyectos": false }
+              },
+              "tip": "Necesitas el flag recursivo. rmdir solo borra dirs vacios.",
+              "solucion": "rm -r /tmp/proyectos"
+            }
+          ]
+        },
+        {
+          "id": "1.2.2",
+          "titulo": "Mover y copiar (cp, mv)",
+          "tipo": "practica",
+          "duracionMin": 20,
+          "contenido": {
+            "introduccion": "cp copia, mv mueve o renombra. Ambos aceptan multiples fuentes y un destino. Si el destino es un directorio, las fuentes van adentro; si es un nombre nuevo, se renombra/crea.",
+            "comandos": [
+              { "cmd": "cp src dst", "desc": "Copia archivo a destino (sobrescribe si existe)" },
+              { "cmd": "cp -r dir/ dst/", "desc": "Copia recursivamente un directorio" },
+              { "cmd": "cp a b c destino/", "desc": "Copia varios archivos a un directorio" },
+              { "cmd": "mv viejo nuevo", "desc": "Renombra archivo o directorio" },
+              { "cmd": "mv archivo destino/", "desc": "Mueve archivo a otro directorio" },
+              { "cmd": "mv -n src dst", "desc": "No clobber: si destino existe, no sobrescribe" }
+            ],
+            "advertencias": [
+              "cp y mv sobrescriben sin avisar por defecto. En produccion usa -i (interactivo) o -n (no clobber).",
+              "Renombrar = mv. NO existe un comando 'rename' en Rocky por defecto."
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1",
+              "tarea": "Copia /etc/os-release a /tmp/version.txt.",
+              "escenarioInicial": "ejercicio-1.2.2-01",
+              "validacion": {
+                "tipo": "estado-fs",
+                "esperado": { "fs.exists:/tmp/version.txt": true }
+              },
+              "tip": "cp src dst con rutas absolutas.",
+              "solucion": "cp /etc/os-release /tmp/version.txt"
+            },
+            {
+              "id": "ej2",
+              "tarea": "Copia recursivamente /home/kolh/scripts a /tmp/scripts-backup.",
+              "escenarioInicial": "ejercicio-1.2.2-02",
+              "validacion": {
+                "tipo": "estado-fs",
+                "esperado": {
+                  "fs.exists:/tmp/scripts-backup": true,
+                  "fs.exists:/tmp/scripts-backup/hola.sh": true
+                }
+              },
+              "tip": "cp -r para directorios. cp solo no copia carpetas.",
+              "solucion": "cp -r /home/kolh/scripts /tmp/scripts-backup"
+            },
+            {
+              "id": "ej3",
+              "tarea": "Renombra /tmp/version.txt a /tmp/rocky-version.txt.",
+              "escenarioInicial": "ejercicio-1.2.2-03",
+              "validacion": {
+                "tipo": "estado-fs",
+                "esperado": {
+                  "fs.exists:/tmp/version.txt": false,
+                  "fs.exists:/tmp/rocky-version.txt": true
+                }
+              },
+              "tip": "Renombrar = mv viejo nuevo.",
+              "solucion": "mv /tmp/version.txt /tmp/rocky-version.txt"
+            },
+            {
+              "id": "ej4",
+              "tarea": "Mueve /tmp/rocky-version.txt al directorio /home/kolh/documentos/.",
+              "escenarioInicial": "ejercicio-1.2.2-04",
+              "validacion": {
+                "tipo": "estado-fs",
+                "esperado": {
+                  "fs.exists:/tmp/rocky-version.txt": false,
+                  "fs.exists:/home/kolh/documentos/rocky-version.txt": true
+                }
+              },
+              "tip": "Cuando el destino es un directorio (termina en /), el archivo se mueve dentro conservando el nombre.",
+              "solucion": "mv /tmp/rocky-version.txt /home/kolh/documentos/"
+            }
+          ]
+        },
+        {
+          "id": "1.2.3",
+          "titulo": "Ver contenido (cat, head, tail, wc)",
+          "tipo": "practica",
+          "duracionMin": 20,
+          "contenido": {
+            "introduccion": "Lo mas comun en debugging: leer archivos. cat muestra todo, head/tail muestran trozos, wc cuenta. Estos cuatro forman la base de inspeccion.",
+            "comandos": [
+              { "cmd": "cat archivo", "desc": "Imprime el archivo completo" },
+              { "cmd": "cat -n archivo", "desc": "Con numero de linea" },
+              { "cmd": "cat a.txt b.txt", "desc": "Concatena varios" },
+              { "cmd": "head archivo", "desc": "Primeras 10 lineas" },
+              { "cmd": "head -n 3 archivo", "desc": "Primeras 3 lineas" },
+              { "cmd": "tail archivo", "desc": "Ultimas 10 lineas (clasico para logs)" },
+              { "cmd": "tail -n 50 /var/log/messages", "desc": "Ultimas 50 lineas" },
+              { "cmd": "wc archivo", "desc": "Cuenta lineas, palabras, bytes" },
+              { "cmd": "wc -l archivo", "desc": "Solo cuenta lineas" }
+            ],
+            "advertencias": [
+              "cat con un archivo muy grande inunda la terminal. En esos casos usa less o tail/head."
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1",
+              "tarea": "Muestra el contenido de /etc/hostname.",
+              "escenarioInicial": "ejercicio-1.2.3-01",
+              "validacion": {
+                "tipo": "comando-ejecutado",
+                "esperado": "cat /etc/hostname"
+              },
+              "tip": "cat + ruta absoluta.",
+              "solucion": "cat /etc/hostname"
+            },
+            {
+              "id": "ej2",
+              "tarea": "Muestra solo las primeras 5 lineas de /etc/passwd.",
+              "escenarioInicial": "ejercicio-1.2.3-02",
+              "validacion": {
+                "tipo": "comando-ejecutado",
+                "esperado": "head -n 5 /etc/passwd"
+              },
+              "tip": "head -n N archivo. La N es el numero de lineas.",
+              "solucion": "head -n 5 /etc/passwd"
+            },
+            {
+              "id": "ej3",
+              "tarea": "Muestra las ultimas 3 lineas de /var/log/messages.",
+              "escenarioInicial": "ejercicio-1.2.3-03",
+              "validacion": {
+                "tipo": "comando-ejecutado",
+                "esperado": "tail -n 3 /var/log/messages"
+              },
+              "tip": "tail -n N. Es el patron mas usado al diagnosticar logs.",
+              "solucion": "tail -n 3 /var/log/messages"
+            },
+            {
+              "id": "ej4",
+              "tarea": "Cuenta cuantas lineas tiene /etc/passwd.",
+              "escenarioInicial": "ejercicio-1.2.3-04",
+              "validacion": {
+                "tipo": "comando-ejecutado",
+                "esperado": "wc -l /etc/passwd"
+              },
+              "tip": "wc -l da solo el conteo de lineas (numero de usuarios definidos).",
+              "solucion": "wc -l /etc/passwd"
+            }
+          ]
+        },
+        {
+          "id": "1.2.4",
+          "titulo": "Buscar (find, grep, which)",
+          "tipo": "practica",
+          "duracionMin": 25,
+          "contenido": {
+            "introduccion": "find busca por nombre/tipo en el filesystem. grep busca dentro de archivos por contenido. which te dice donde vive un comando.",
+            "comandos": [
+              { "cmd": "find /etc -name passwd", "desc": "Busca archivos llamados 'passwd' bajo /etc" },
+              { "cmd": "find /home -name '*.txt'", "desc": "Glob: archivos .txt bajo /home" },
+              { "cmd": "find /etc -type d", "desc": "Solo directorios" },
+              { "cmd": "find /etc -type f", "desc": "Solo archivos regulares" },
+              { "cmd": "grep root /etc/passwd", "desc": "Lineas que contienen 'root'" },
+              { "cmd": "grep -i ROOT /etc/passwd", "desc": "Case insensitive" },
+              { "cmd": "grep -n root /etc/passwd", "desc": "Con numero de linea" },
+              { "cmd": "grep -v root /etc/passwd", "desc": "Lineas que NO contienen 'root'" },
+              { "cmd": "which ls", "desc": "Donde vive el ejecutable 'ls'" }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1",
+              "tarea": "Busca todos los archivos llamados 'passwd' bajo /etc.",
+              "escenarioInicial": "ejercicio-1.2.4-01",
+              "validacion": {
+                "tipo": "comando-ejecutado",
+                "esperado": "find /etc -name passwd"
+              },
+              "tip": "find /ruta -name nombre",
+              "solucion": "find /etc -name passwd"
+            },
+            {
+              "id": "ej2",
+              "tarea": "Lista solo los DIRECTORIOS bajo /etc (no los archivos).",
+              "escenarioInicial": "ejercicio-1.2.4-02",
+              "validacion": {
+                "tipo": "comando-ejecutado",
+                "esperado": "find /etc -type d"
+              },
+              "tip": "find ... -type d filtra por tipo directorio.",
+              "solucion": "find /etc -type d"
+            },
+            {
+              "id": "ej3",
+              "tarea": "Encuentra todas las lineas en /etc/passwd que contengan la palabra 'nologin'.",
+              "escenarioInicial": "ejercicio-1.2.4-03",
+              "validacion": {
+                "tipo": "comando-ejecutado",
+                "esperado": "grep nologin /etc/passwd"
+              },
+              "tip": "grep PATRON archivo. Esos son usuarios sin shell interactiva.",
+              "solucion": "grep nologin /etc/passwd"
+            },
+            {
+              "id": "ej4",
+              "tarea": "Muestra las lineas de /etc/passwd que NO contienen 'nologin', con numero de linea.",
+              "escenarioInicial": "ejercicio-1.2.4-04",
+              "validacion": {
+                "tipo": "comando-ejecutado",
+                "esperado": "grep -vn nologin /etc/passwd"
+              },
+              "tip": "Combina dos flags: -v para invertir, -n para numero. Esos son los usuarios reales que pueden hacer login.",
+              "solucion": "grep -vn nologin /etc/passwd"
+            },
+            {
+              "id": "ej5",
+              "tarea": "Localiza la ruta del ejecutable 'cat'.",
+              "escenarioInicial": "ejercicio-1.2.4-05",
+              "validacion": {
+                "tipo": "comando-ejecutado",
+                "esperado": "which cat"
+              },
+              "tip": "which busca en $PATH y devuelve la primera coincidencia.",
+              "solucion": "which cat"
+            }
+          ]
+        },
+        {
+          "id": "1.2.5",
+          "titulo": "Pipes y redireccion",
+          "tipo": "teoria",
+          "duracionMin": 15,
+          "contenido": {
+            "introduccion": "El superpoder de Unix es combinar comandos pequenios. Pipes y redirecciones son el pegamento.",
+            "secciones": [
+              {
+                "titulo": "Redireccion de salida",
+                "texto": ">  redirige stdout a un archivo (sobreescribe)\n>> redirige stdout a un archivo (anade al final)\n2> redirige stderr a un archivo\n&> redirige stdout y stderr al mismo archivo\n\nEjemplos:\n  echo hola > saludo.txt           # crea/sobreescribe\n  echo mundo >> saludo.txt          # anade\n  ls /noexiste 2> errores.log       # captura errores\n  cmd &> todo.log                   # captura todo"
+              },
+              {
+                "titulo": "Pipes |",
+                "texto": "El pipe conecta el stdout de un comando al stdin del siguiente. Permite encadenar:\n\n  ls /etc | grep conf\n  cat /var/log/messages | tail -n 20\n  ps aux | grep nginx\n  cat /etc/passwd | wc -l\n\nEs el patron mas idiomatico de Linux: cada comando hace una cosa, los pipes los unen."
+              },
+              {
+                "titulo": "Nota practica",
+                "texto": "El simulador de KOLH Academy aun no implementa pipes ni redirecciones (la complejidad real esta en el parser de bash). En ejercicios donde necesites estos operadores, los marcaremos como 'practica en tu Rocky real'. En el modulo 1.4 y posteriores veras varios."
+              }
+            ],
+            "puntosClave": [
+              "> sobrescribe, >> anade",
+              "2> redirige errores; &> redirige todo",
+              "| conecta comandos: stdout de A va al stdin de B",
+              "Cada comando Unix hace una cosa bien; los pipes los componen"
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "id": "1.3",
+      "titulo": "Permisos y propietarios",
+      "descripcion": "El tema mas evaluado en RHCSA. Modelo Unix completo: chmod numerico y simbolico, chown, permisos especiales, umask.",
+      "duracionDias": 7,
+      "lecciones": [
+        {
+          "id": "1.3.1",
+          "titulo": "Modelo Unix de permisos",
+          "tipo": "teoria",
+          "duracionMin": 20,
+          "contenido": {
+            "introduccion": "En Unix cada archivo tiene tres conjuntos de permisos: para el owner, para el group, y para 'otros' (todos los demas usuarios). Cada conjunto tiene tres bits: read, write, execute.",
+            "secciones": [
+              {
+                "titulo": "Lectura del 'ls -l'",
+                "texto": "Cuando haces 'ls -l notas.txt' ves algo como:\n\n  -rw-r--r--. 1 kolh kolh 142 May  3 02:30 notas.txt\n\nDescomponiendo el primer bloque '-rw-r--r--':\n\n  -        tipo (- archivo, d dir, l symlink)\n  rw-      permisos del OWNER (kolh): read y write, sin execute\n  r--      permisos del GROUP (kolh): solo read\n  r--      permisos de OTHERS: solo read\n  .        contexto SELinux activo (lo veremos en Nivel 4)"
+              },
+              {
+                "titulo": "Que significa cada bit",
+                "texto": "En ARCHIVOS:\n  r = leer el contenido\n  w = modificar el contenido\n  x = ejecutar (script o binario)\n\nEn DIRECTORIOS:\n  r = listar el contenido (ls)\n  w = crear/borrar entradas dentro\n  x = atravesar (cd, acceder a archivos por nombre)\n\nUn dir con r pero sin x es raro: puedes 'ls' pero no entrar."
+              },
+              {
+                "titulo": "El sistema numerico (octal)",
+                "texto": "Cada triple es un numero del 0 al 7 en binario:\n\n  rwx = 4+2+1 = 7\n  rw- = 4+2   = 6\n  r-x = 4+0+1 = 5\n  r-- = 4     = 4\n  --- = 0\n\nUn modo completo son tres digitos: 755 = rwxr-xr-x; 644 = rw-r--r--; 600 = rw-------.\n\nLos modos mas comunes:\n  755  ejecutables y directorios publicos\n  644  archivos de texto normales\n  640  configuracion sensible (legible por owner+group)\n  600  privado (solo owner; ej: claves SSH)\n  700  directorio privado del owner"
+              },
+              {
+                "titulo": "Por que importa",
+                "texto": "Una clave SSH con permisos 644 es ignorada por el cliente: 'permissions are too open'. Un script ejecutable sin x da 'permission denied'. Una mala configuracion de permisos en /etc puede ser catastrofica para seguridad. RHCSA evalua chmod/chown muy a fondo."
+              }
+            ],
+            "puntosClave": [
+              "Tres conjuntos: owner / group / others",
+              "Tres bits cada uno: r (4) + w (2) + x (1)",
+              "En dirs: x significa 'puedo entrar', r significa 'puedo listar'",
+              "644 = texto normal; 755 = ejecutable; 600 = privado"
+            ]
+          }
+        },
+        {
+          "id": "1.3.2",
+          "titulo": "chmod numerico",
+          "tipo": "practica",
+          "duracionMin": 25,
+          "contenido": {
+            "introduccion": "El modo numerico (chmod NNN archivo) es directo y absoluto: pone los permisos exactos que pidas, ignorando lo que habia antes.",
+            "comandos": [
+              { "cmd": "chmod 755 script.sh", "desc": "Ejecutable: rwxr-xr-x" },
+              { "cmd": "chmod 644 nota.txt", "desc": "Texto normal: rw-r--r--" },
+              { "cmd": "chmod 600 ~/.ssh/id_ed25519", "desc": "Clave privada: rw-------" },
+              { "cmd": "chmod 700 ~/.ssh", "desc": "Directorio privado: rwx------" },
+              { "cmd": "chmod -R 755 /var/www/html", "desc": "Recursivo: aplica a todo lo de adentro" }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1",
+              "tarea": "Cambia los permisos de /home/kolh/notas.txt a 644 (rw-r--r--).",
+              "escenarioInicial": "ejercicio-1.3.2-01",
+              "validacion": {
+                "tipo": "estado-fs",
+                "esperado": { "fs.perms:/home/kolh/notas.txt": "rw-r--r--" }
+              },
+              "tip": "chmod 644 ruta. 6=rw, 4=r, 4=r.",
+              "solucion": "chmod 644 /home/kolh/notas.txt"
+            },
+            {
+              "id": "ej2",
+              "tarea": "Haz que /home/kolh/scripts/hola.sh sea ejecutable: 755 (rwxr-xr-x).",
+              "escenarioInicial": "ejercicio-1.3.2-02",
+              "validacion": {
+                "tipo": "estado-fs",
+                "esperado": { "fs.perms:/home/kolh/scripts/hola.sh": "rwxr-xr-x" }
+              },
+              "tip": "chmod 755. 7=rwx para owner, 5=r-x para los demas.",
+              "solucion": "chmod 755 /home/kolh/scripts/hola.sh"
+            },
+            {
+              "id": "ej3",
+              "tarea": "Haz /home/kolh/.ssh/authorized_keys privado: 600 (rw-------).",
+              "escenarioInicial": "ejercicio-1.3.2-03",
+              "validacion": {
+                "tipo": "estado-fs",
+                "esperado": { "fs.perms:/home/kolh/.ssh/authorized_keys": "rw-------" }
+              },
+              "tip": "chmod 600. SSH es estricto: cualquier permiso para group/others rompe la auth.",
+              "solucion": "chmod 600 /home/kolh/.ssh/authorized_keys"
+            },
+            {
+              "id": "ej4",
+              "tarea": "Cambia recursivamente /home/kolh/documentos para que todo tenga 750 (rwxr-x---).",
+              "escenarioInicial": "ejercicio-1.3.2-04",
+              "validacion": {
+                "tipo": "estado-fs",
+                "esperado": {
+                  "fs.perms:/home/kolh/documentos": "rwxr-x---",
+                  "fs.perms:/home/kolh/documentos/borrador.md": "rwxr-x---"
+                }
+              },
+              "tip": "chmod -R aplica el modo a todo el arbol bajo el directorio.",
+              "solucion": "chmod -R 750 /home/kolh/documentos"
+            }
+          ]
+        },
+        {
+          "id": "1.3.3",
+          "titulo": "chmod simbolico",
+          "tipo": "practica",
+          "duracionMin": 25,
+          "contenido": {
+            "introduccion": "El modo simbolico es relativo: anade o quita permisos sin tocar los demas. Util cuando solo quieres flipear un bit.",
+            "comandos": [
+              { "cmd": "chmod u+x script", "desc": "Anade execute al user" },
+              { "cmd": "chmod g-w archivo", "desc": "Quita write al group" },
+              { "cmd": "chmod o-r archivo", "desc": "Quita read a others" },
+              { "cmd": "chmod a+r archivo", "desc": "Anade read a all (= u+g+o)" },
+              { "cmd": "chmod ug=rw archivo", "desc": "User y group con exactamente rw" },
+              { "cmd": "chmod u+x,g+r script", "desc": "Combinaciones con coma" }
+            ],
+            "advertencias": [
+              "u=user, g=group, o=other, a=all. NO confundir 'o' (other) con 'O'."
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1",
+              "tarea": "Anade permiso de ejecucion (solo al user) a /home/kolh/notas.txt.",
+              "escenarioInicial": "ejercicio-1.3.3-01",
+              "validacion": {
+                "tipo": "estado-fs",
+                "esperado": { "fs.perms:/home/kolh/notas.txt": "rwxr--r--" }
+              },
+              "tip": "chmod u+x. Solo modifica el bit x del user.",
+              "solucion": "chmod u+x /home/kolh/notas.txt"
+            },
+            {
+              "id": "ej2",
+              "tarea": "Quita permiso de lectura a 'others' de /home/kolh/notas.txt.",
+              "escenarioInicial": "ejercicio-1.3.3-02",
+              "validacion": {
+                "tipo": "estado-fs",
+                "esperado": { "fs.perms:/home/kolh/notas.txt": "rw-r-----" }
+              },
+              "tip": "chmod o-r quita read solo del triple de others.",
+              "solucion": "chmod o-r /home/kolh/notas.txt"
+            },
+            {
+              "id": "ej3",
+              "tarea": "Pon a /tmp/secret.txt exactamente 'rw-' para user, 'r--' para group y NADA para others, usando UN solo comando simbolico.",
+              "escenarioInicial": "ejercicio-1.3.3-03",
+              "validacion": {
+                "tipo": "estado-fs",
+                "esperado": { "fs.perms:/tmp/secret.txt": "rw-r-----" }
+              },
+              "tip": "Usa = (no + ni -) para asignar exactamente. Combinacion: u=rw,g=r,o=",
+              "solucion": "chmod u=rw,g=r,o= /tmp/secret.txt"
+            },
+            {
+              "id": "ej4",
+              "tarea": "Anade permiso de lectura a TODO el mundo en /home/kolh/documentos/borrador.md.",
+              "escenarioInicial": "ejercicio-1.3.3-04",
+              "validacion": {
+                "tipo": "estado-fs",
+                "esperado": { "fs.perms:/home/kolh/documentos/borrador.md": "rw-r--r--" }
+              },
+              "tip": "a+r o equivalentemente ugo+r.",
+              "solucion": "chmod a+r /home/kolh/documentos/borrador.md"
+            }
+          ]
+        },
+        {
+          "id": "1.3.4",
+          "titulo": "chown: cambiar owner y grupo",
+          "tipo": "practica",
+          "duracionMin": 20,
+          "contenido": {
+            "introduccion": "chown cambia el dueno (y opcionalmente el grupo) de un archivo. Solo root puede cambiar el dueno a otro usuario; los usuarios normales solo pueden cambiar el grupo a uno al que pertenecen.",
+            "comandos": [
+              { "cmd": "chown nginx archivo", "desc": "Cambia owner a nginx (necesita root)" },
+              { "cmd": "chown nginx:nginx archivo", "desc": "Cambia owner Y group" },
+              { "cmd": "chown :wheel archivo", "desc": "Solo cambia group (deja owner igual)" },
+              { "cmd": "chown -R kolh:kolh /home/kolh", "desc": "Recursivo, util tras un sudo cp" }
+            ],
+            "advertencias": [
+              "En el simulador, para hacer chown a otro usuario debes activar 'Toggle root' (boton arriba del terminal en commands-test) o estar en una shell con isRoot=true."
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1",
+              "tarea": "Cambia el grupo de /home/kolh/notas.txt a 'wheel' sin cambiar el owner. Necesitas modo root.",
+              "escenarioInicial": "ejercicio-1.3.4-01-root",
+              "validacion": {
+                "tipo": "estado-fs",
+                "esperado": { "fs.group:/home/kolh/notas.txt": "wheel" }
+              },
+              "tip": "Sintaxis :grupo. El escenario te activa root automaticamente.",
+              "solucion": "chown :wheel /home/kolh/notas.txt"
+            },
+            {
+              "id": "ej2",
+              "tarea": "Haz que /var/www/html/index.html pertenezca a nginx:nginx.",
+              "escenarioInicial": "ejercicio-1.3.4-02-root",
+              "validacion": {
+                "tipo": "estado-fs",
+                "esperado": {
+                  "fs.owner:/var/www/html/index.html": "nginx",
+                  "fs.group:/var/www/html/index.html": "nginx"
+                }
+              },
+              "tip": "user:group de un solo golpe.",
+              "solucion": "chown nginx:nginx /var/www/html/index.html"
+            },
+            {
+              "id": "ej3",
+              "tarea": "Recursivamente, haz que TODO en /var/www/html sea propiedad de nginx:nginx.",
+              "escenarioInicial": "ejercicio-1.3.4-03-root",
+              "validacion": {
+                "tipo": "estado-fs",
+                "esperado": {
+                  "fs.owner:/var/www/html": "nginx",
+                  "fs.owner:/var/www/html/index.html": "nginx"
+                }
+              },
+              "tip": "chown -R aplica al arbol entero.",
+              "solucion": "chown -R nginx:nginx /var/www/html"
+            }
+          ]
+        },
+        {
+          "id": "1.3.5",
+          "titulo": "Permisos especiales: SUID, SGID, sticky",
+          "tipo": "teoria",
+          "duracionMin": 15,
+          "contenido": {
+            "introduccion": "Aparte de rwx hay tres bits adicionales que cambian comportamiento. No los uses sin entender exactamente que hacen; en sistemas hardenizados son auditados.",
+            "secciones": [
+              {
+                "titulo": "SUID (Set User ID) - octal 4xxx",
+                "texto": "Cuando un EJECUTABLE tiene SUID, se ejecuta con la identidad del owner del archivo, no de quien lo invoco. Aparece como 's' en el bit x del owner.\n\nEjemplo clasico: /usr/bin/passwd tiene SUID root. Cuando un usuario normal cambia su clave, el binario corre como root para poder escribir en /etc/shadow.\n\n  ls -l /usr/bin/passwd\n  -rwsr-xr-x. 1 root root 32664 ...\n\nActivar: chmod u+s archivo  o  chmod 4755 archivo"
+              },
+              {
+                "titulo": "SGID (Set Group ID) - octal 2xxx",
+                "texto": "En EJECUTABLES: similar a SUID pero con el grupo del archivo. Raro.\n\nEn DIRECTORIOS: archivos creados dentro heredan el GRUPO del directorio. MUY util para colaboracion.\n\n  mkdir /shared\n  chgrp ingenieria /shared\n  chmod g+s /shared    # ahora todos los archivos creados aqui seran grupo ingenieria\n\nActivar: chmod g+s dir  o  chmod 2775 dir"
+              },
+              {
+                "titulo": "Sticky bit - octal 1xxx",
+                "texto": "Solo tiene sentido en DIRECTORIOS. Hace que solo el OWNER de un archivo pueda borrarlo, aunque otros tengan write en el directorio. Aparece como 't' en el bit x de others.\n\nEjemplo canonico: /tmp tiene sticky bit. Todos pueden crear archivos ahi, pero nadie puede borrar los archivos de otro.\n\n  ls -ld /tmp\n  drwxrwxrwt. 10 root root ...\n\nActivar: chmod +t dir  o  chmod 1777 dir"
+              }
+            ],
+            "advertencias": [
+              "SUID y SGID en binarios son vector de escalada de privilegios. Toda auditoria seria revisa con 'find / -perm -4000' que no haya SUIDs no autorizados.",
+              "El simulador NO modela aun estos bits; esta leccion es teorica. Probaras estos comandos en tu Rocky real en el proyecto final del Nivel 4 (hardening)."
+            ],
+            "puntosClave": [
+              "SUID: corre como owner. Vista en passwd, sudo.",
+              "SGID en dir: archivos heredan grupo. Util para colaboracion.",
+              "Sticky en dir: solo owner puede borrar. /tmp lo usa.",
+              "find / -perm -4000 lista todos los SUID del sistema (auditoria)."
+            ]
+          }
+        },
+        {
+          "id": "1.3.6",
+          "titulo": "umask: permisos por defecto",
+          "tipo": "teoria",
+          "duracionMin": 10,
+          "contenido": {
+            "introduccion": "Cuando creas un archivo con touch o un dir con mkdir, los permisos no son aleatorios: el shell aplica un 'umask' que RESTA permisos del maximo posible.",
+            "secciones": [
+              {
+                "titulo": "El calculo",
+                "texto": "Maximo para archivos: 666 (rw-rw-rw-)\nMaximo para dirs:    777 (rwxrwxrwx)\n\nResultado = maximo - umask\n\nUmask por defecto en Rocky para usuarios normales: 022\n  Archivos: 666 - 022 = 644 (rw-r--r--)\n  Dirs:    777 - 022 = 755 (rwxr-xr-x)\n\nUmask por defecto para root: 022 (mismo)\n\nUmask mas estricta: 077\n  Archivos: 666 - 077 = 600 (rw-------)\n  Dirs:    777 - 077 = 700 (rwx------)"
+              },
+              {
+                "titulo": "Donde se configura",
+                "texto": "Comprobar: ejecuta 'umask' (sin args) y veras tu valor actual.\nCambiar para la sesion: umask 077\nPersistente: anadir 'umask 077' a tu ~/.bashrc o /etc/profile."
+              }
+            ],
+            "puntosClave": [
+              "umask resta permisos al crear archivos/dirs nuevos",
+              "022 (default Rocky) -> archivos 644, dirs 755",
+              "077 -> todo privado por defecto",
+              "Cambiar: umask 077 (sesion) o en ~/.bashrc (permanente)"
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "id": "1.4",
+      "titulo": "Usuarios y grupos",
+      "descripcion": "Como vive la identidad en Linux: /etc/passwd, /etc/group, sudo. Inspeccion en simulador, creacion en tu Rocky real.",
+      "duracionDias": 4,
+      "lecciones": [
+        {
+          "id": "1.4.1",
+          "titulo": "Inspeccionar usuarios y grupos",
+          "tipo": "practica",
+          "duracionMin": 25,
+          "contenido": {
+            "introduccion": "Antes de crear usuarios, hay que entender donde estan definidos. /etc/passwd, /etc/group y /etc/shadow son archivos de texto. Si sabes leerlos, sabes el modelo entero.",
+            "secciones": [
+              {
+                "titulo": "Formato de /etc/passwd",
+                "texto": "Cada linea representa un usuario, con 7 campos separados por ':'\n\n  kolh:x:1000:1000:Kilder Orlando Leyva:/home/kolh:/bin/bash\n  ^    ^ ^    ^    ^                    ^           ^\n  user x uid  gid  gecos                home        shell\n\n- 'x' significa que la clave esta en /etc/shadow (no aqui)\n- uid/gid 0 = root; 1-999 reservados para servicios; 1000+ usuarios humanos\n- gecos es texto descriptivo (nombre completo)\n- shell es lo que se ejecuta al login. /sbin/nologin = no puede login interactivo"
+              },
+              {
+                "titulo": "Formato de /etc/group",
+                "texto": "  wheel:x:10:kolh\n  ^     ^ ^  ^\n  group x gid miembros (separados por coma)\n\nLos miembros del grupo 'wheel' tipicamente pueden usar sudo (esta configurado en /etc/sudoers)."
+              },
+              {
+                "titulo": "Formato de /etc/shadow",
+                "texto": "Solo legible por root. Contiene los hashes de las claves y politicas de expiracion.\n\n  kolh:$6$XXXX$YYYY:19850:0:99999:7:::\n  user:hash:lastchange:min:max:warn:inactive:expire:\n\nIntentar leerlo como kolh da 'Permission denied'."
+              }
+            ],
+            "comandos": [
+              { "cmd": "cat /etc/passwd", "desc": "Lista todos los usuarios" },
+              { "cmd": "cat /etc/group", "desc": "Lista todos los grupos" },
+              { "cmd": "id", "desc": "Tu uid, gid, grupos" },
+              { "cmd": "id postgres", "desc": "Datos de otro usuario" },
+              { "cmd": "groups", "desc": "Solo los grupos a los que perteneces" },
+              { "cmd": "whoami", "desc": "Solo el nombre del usuario actual" },
+              { "cmd": "grep ^kolh /etc/passwd", "desc": "Busca tu linea exacta (^ = inicio)" }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1",
+              "tarea": "Muestra tu uid, gid y grupos.",
+              "escenarioInicial": "ejercicio-1.4.1-01",
+              "validacion": {
+                "tipo": "comando-ejecutado",
+                "esperado": "id"
+              },
+              "tip": "Comando de una palabra. Sin args usa tu usuario.",
+              "solucion": "id"
+            },
+            {
+              "id": "ej2",
+              "tarea": "Cuenta cuantos usuarios hay definidos en /etc/passwd.",
+              "escenarioInicial": "ejercicio-1.4.1-02",
+              "validacion": {
+                "tipo": "comando-ejecutado",
+                "esperado": "wc -l /etc/passwd"
+              },
+              "tip": "Cada linea = un usuario.",
+              "solucion": "wc -l /etc/passwd"
+            },
+            {
+              "id": "ej3",
+              "tarea": "Encuentra todos los usuarios cuya shell sea /sbin/nologin (es decir, los que NO pueden hacer login interactivo).",
+              "escenarioInicial": "ejercicio-1.4.1-03",
+              "validacion": {
+                "tipo": "comando-ejecutado",
+                "esperado": "grep nologin /etc/passwd"
+              },
+              "tip": "grep + nombre de la shell.",
+              "solucion": "grep nologin /etc/passwd"
+            },
+            {
+              "id": "ej4",
+              "tarea": "Intenta leer /etc/shadow como tu usuario kolh. Deberia fallar.",
+              "escenarioInicial": "ejercicio-1.4.1-04",
+              "validacion": {
+                "tipo": "comando-ejecutado",
+                "esperado": "cat /etc/shadow"
+              },
+              "tip": "Aunque cat sea exitoso, los permisos del archivo (r--------) hacen que el simulador (en su forma actual) lo lea igual; en una shell real darias 'Permission denied'. Veras este matiz mas a fondo en el modulo de seguridad del Nivel 4."
+            }
+          ]
+        },
+        {
+          "id": "1.4.2",
+          "titulo": "Crear y modificar usuarios (real Rocky)",
+          "tipo": "teoria",
+          "duracionMin": 20,
+          "contenido": {
+            "introduccion": "Los comandos useradd, usermod, userdel modifican el sistema y necesitan root. Esta leccion es teorica + un ejercicio para que practiques en tu VM Rocky 9 real.",
+            "secciones": [
+              {
+                "titulo": "useradd: crear usuario",
+                "texto": "  sudo useradd -m -s /bin/bash maria\n\n  -m  crea su HOME (/home/maria)\n  -s  define la shell\n\nDespues hay que ponerle clave:\n  sudo passwd maria"
+              },
+              {
+                "titulo": "usermod: modificar",
+                "texto": "  sudo usermod -aG wheel maria   # anade 'maria' al grupo 'wheel'\n  sudo usermod -L maria          # bloquea la cuenta\n  sudo usermod -s /sbin/nologin maria   # le quita shell interactiva\n\n-aG es CRITICO: la 'a' (append) evita reemplazar todos los grupos. Sin -a, le quitarias todos los demas grupos."
+              },
+              {
+                "titulo": "userdel: borrar",
+                "texto": "  sudo userdel maria        # borra el usuario, deja /home/maria intacto\n  sudo userdel -r maria     # borra ademas su HOME y mailbox"
+              }
+            ],
+            "advertencias": [
+              "useradd sin -m NO crea el HOME. El usuario podra hacer login pero ninguna app encontrara su ~/.config y todo fallara.",
+              "Siempre 'usermod -aG' (append) cuando agregues a grupos. 'usermod -G' los reemplaza."
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-real",
+              "tarea": "EN TU ROCKY REAL: crea un usuario llamado 'monitor', anadelo al grupo wheel, y verifica con 'id monitor' que tiene wheel entre sus grupos. Documenta cada comando que ejecutaste.",
+              "escenarioInicial": "ejercicio-1.4.2-01-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "Es exactamente el primer paso del proyecto final del nivel 1. Tres comandos: useradd, passwd, usermod."
+            }
+          ]
+        },
+        {
+          "id": "1.4.3",
+          "titulo": "sudo y /etc/sudoers",
+          "tipo": "practica",
+          "duracionMin": 25,
+          "contenido": {
+            "introduccion": "sudo permite a un usuario ejecutar UN comando como otro usuario (tipicamente root). Es controlado por /etc/sudoers, que se edita SIEMPRE con visudo (verifica sintaxis al guardar).",
+            "secciones": [
+              {
+                "titulo": "Linea tipica de sudoers",
+                "texto": "  %wheel  ALL=(ALL)   ALL\n\n  %wheel       cualquier miembro del grupo wheel\n  ALL          desde cualquier host\n  (ALL)        puede actuar como cualquier usuario\n  ALL          puede ejecutar cualquier comando\n\nEn Rocky por defecto, basta con anadir un usuario al grupo 'wheel' para darle sudo completo."
+              },
+              {
+                "titulo": "Restricciones especificas",
+                "texto": "Para dar a un usuario solo CIERTOS comandos como root, se anade en /etc/sudoers.d/:\n\n  monitor ALL=(root) NOPASSWD: /usr/bin/df, /usr/bin/du\n\nEl usuario 'monitor' puede correr 'sudo df' y 'sudo du' sin clave, pero nada mas."
+              }
+            ],
+            "comandos": [
+              { "cmd": "cat /etc/sudoers", "desc": "Solo legible por root (en Rocky real); en el simulador es legible para fines didacticos" },
+              { "cmd": "sudo visudo", "desc": "Editar /etc/sudoers con verificacion (NO uses nano/vim directos)" },
+              { "cmd": "sudo -l", "desc": "Lista que comandos puedes correr con sudo" }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1",
+              "tarea": "Lee el contenido de /etc/sudoers y busca la linea del grupo wheel.",
+              "escenarioInicial": "ejercicio-1.4.3-01",
+              "validacion": {
+                "tipo": "comando-ejecutado",
+                "esperado": "grep wheel /etc/sudoers"
+              },
+              "tip": "grep wheel sobre el archivo. Veras el patron '%wheel ALL=...'.",
+              "solucion": "grep wheel /etc/sudoers"
+            },
+            {
+              "id": "ej2-real",
+              "tarea": "EN TU ROCKY REAL: usando 'sudo visudo', crea un drop-in en /etc/sudoers.d/monitor que permita al usuario monitor correr SOLO 'systemctl restart nginx' como root, sin clave. Verifica con 'sudo -l -U monitor'.",
+              "escenarioInicial": "ejercicio-1.4.3-02-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "El drop-in tiene una linea: 'monitor ALL=(root) NOPASSWD: /usr/bin/systemctl restart nginx'."
+            }
+          ]
+        },
+        {
+          "id": "1.4.4",
+          "titulo": "Quiz: usuarios y permisos",
+          "tipo": "quiz",
+          "duracionMin": 5,
+          "contenido": {
+            "intro": "Cinco preguntas que combinan modulo 1.3 y 1.4.",
+            "preguntas": [
+              {
+                "id": "q1",
+                "texto": "Cual modo es CORRECTO para una clave SSH privada?",
+                "opciones": [
+                  { "id": "A", "texto": "644" },
+                  { "id": "B", "texto": "755" },
+                  { "id": "C", "texto": "600" },
+                  { "id": "D", "texto": "777" }
+                ],
+                "respuesta": "C",
+                "explicacion": "600 = rw-------. SSH rechaza claves con cualquier permiso para group/others."
+              },
+              {
+                "id": "q2",
+                "texto": "Que hace 'usermod -G wheel maria' (sin -a)?",
+                "opciones": [
+                  { "id": "A", "texto": "Anade maria al grupo wheel" },
+                  { "id": "B", "texto": "REEMPLAZA todos los grupos suplementarios de maria por solo 'wheel'" },
+                  { "id": "C", "texto": "Crea el grupo wheel si no existe" },
+                  { "id": "D", "texto": "Es lo mismo que -aG" }
+                ],
+                "respuesta": "B",
+                "explicacion": "Sin -a (append), -G reemplaza la lista de grupos. Es un error comun y peligroso."
+              },
+              {
+                "id": "q3",
+                "texto": "Para borrar un archivo de un directorio, que permiso necesitas en EL DIRECTORIO?",
+                "opciones": [
+                  { "id": "A", "texto": "r" },
+                  { "id": "B", "texto": "w" },
+                  { "id": "C", "texto": "x" },
+                  { "id": "D", "texto": "rwx" }
+                ],
+                "respuesta": "B",
+                "explicacion": "El permiso w en el dir permite crear/borrar entradas. NO importan los permisos del archivo en si."
+              },
+              {
+                "id": "q4",
+                "texto": "Que es el sticky bit en /tmp?",
+                "opciones": [
+                  { "id": "A", "texto": "Hace que /tmp sea de solo lectura" },
+                  { "id": "B", "texto": "Solo el owner de cada archivo puede borrarlo (aunque /tmp tenga w para todos)" },
+                  { "id": "C", "texto": "Todos los archivos heredan el grupo de /tmp" },
+                  { "id": "D", "texto": "/tmp se ejecuta con privilegios de root" }
+                ],
+                "respuesta": "B",
+                "explicacion": "Sticky en directorios: solo el owner puede borrar sus propios archivos. Sin esto, en /tmp cualquiera podria borrar archivos de otros."
+              },
+              {
+                "id": "q5",
+                "texto": "Cual es el primer uid de un usuario humano en Rocky?",
+                "opciones": [
+                  { "id": "A", "texto": "0" },
+                  { "id": "B", "texto": "100" },
+                  { "id": "C", "texto": "500" },
+                  { "id": "D", "texto": "1000" }
+                ],
+                "respuesta": "D",
+                "explicacion": "0 = root, 1-999 = servicios y daemons, 1000+ = usuarios humanos. Es la convencion en distros modernas."
+              }
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "id": "1.5",
+      "titulo": "Procesos",
+      "descripcion": "Anatomia de un proceso, ps/top, signals y kill, jobs en background. Inspeccion via /proc en simulador, control activo en tu Rocky real.",
+      "duracionDias": 3,
+      "lecciones": [
+        {
+          "id": "1.5.1",
+          "titulo": "Que es un proceso",
+          "tipo": "teoria",
+          "duracionMin": 15,
+          "contenido": {
+            "introduccion": "Un proceso es una instancia en ejecucion de un programa. Tiene un PID unico, un PPID (padre que lo creo), un usuario que lo ejecuta, memoria asignada y un estado.",
+            "secciones": [
+              {
+                "titulo": "El arbol de procesos",
+                "texto": "Todo proceso tiene un padre. El primero (PID 1) es systemd, el unico sin padre (PPID 0). Los demas se crean por 'fork' del padre.\n\n  systemd (1)\n    sshd (1023)\n      sshd worker (1024)\n        bash (1025)\n          ps (1300)"
+              },
+              {
+                "titulo": "Estados",
+                "texto": "  R = Running (corriendo o listo)\n  S = Sleeping (esperando algo: I/O, signal)\n  D = Disk sleep (uninterruptible, esperando disco - mala senal si dura mucho)\n  Z = Zombie (termino pero el padre no lo ha 'cosechado')\n  T = Stopped (pausado por SIGSTOP)"
+              },
+              {
+                "titulo": "PID, PPID y donde verlos",
+                "texto": "Cada proceso tiene un directorio en /proc/<pid>/. Por ejemplo /proc/1/ es systemd. Dentro hay archivos: status, cmdline, environ, fd/.\n\n  cat /proc/1/cmdline   # comando con el que se inicio\n  cat /proc/1/status    # estado, memoria, owner, etc."
+              }
+            ],
+            "puntosClave": [
+              "PID = identificador del proceso; PPID = padre",
+              "PID 1 es systemd en Rocky 9 (antes era init)",
+              "/proc/<pid>/ es la 'ventana' al proceso",
+              "Estados R, S, D, Z, T - cada uno significa algo distinto"
+            ]
+          }
+        },
+        {
+          "id": "1.5.2",
+          "titulo": "Inspeccionar procesos via /proc",
+          "tipo": "practica",
+          "duracionMin": 20,
+          "contenido": {
+            "introduccion": "ps y top son los comandos clasicos pero requieren parsear /proc. En el simulador no estan implementados; en su lugar puedes leer los archivos de /proc directamente para ver como funciona por dentro.",
+            "comandos": [
+              { "cmd": "cat /proc/cpuinfo", "desc": "Info de CPU(s)" },
+              { "cmd": "cat /proc/meminfo", "desc": "Memoria total/libre/cache" },
+              { "cmd": "cat /proc/version", "desc": "Version del kernel" },
+              { "cmd": "cat /proc/uptime", "desc": "Segundos desde el boot" },
+              { "cmd": "cat /proc/loadavg", "desc": "Load average (1, 5, 15 min) y procesos R/total" }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1",
+              "tarea": "Muestra la informacion de CPU del sistema.",
+              "escenarioInicial": "ejercicio-1.5.2-01",
+              "validacion": {
+                "tipo": "comando-ejecutado",
+                "esperado": "cat /proc/cpuinfo"
+              },
+              "tip": "cat sobre /proc/cpuinfo. Es la fuente que ps y top consultan.",
+              "solucion": "cat /proc/cpuinfo"
+            },
+            {
+              "id": "ej2",
+              "tarea": "Muestra el load average actual del sistema.",
+              "escenarioInicial": "ejercicio-1.5.2-02",
+              "validacion": {
+                "tipo": "comando-ejecutado",
+                "esperado": "cat /proc/loadavg"
+              },
+              "tip": "/proc/loadavg da los tres numeros que ves en uptime/top.",
+              "solucion": "cat /proc/loadavg"
+            }
+          ]
+        },
+        {
+          "id": "1.5.3",
+          "titulo": "kill y signals (real Rocky)",
+          "tipo": "teoria",
+          "duracionMin": 20,
+          "contenido": {
+            "introduccion": "kill no necesariamente 'mata': envia una senial (signal) al proceso. El proceso decide que hacer (o el kernel lo decide si la senial es no atrapable).",
+            "secciones": [
+              {
+                "titulo": "Signals que mas usaras",
+                "texto": "  SIGTERM (15)  pide al proceso que termine. Puede limpiar antes. ES EL DEFAULT de kill.\n  SIGKILL (9)   mata sin avisar. No atrapable. Ultimo recurso.\n  SIGHUP (1)    historicamente 'hangup'; muchos daemons lo usan para releer config.\n  SIGINT (2)    lo que produces con Ctrl+C en la terminal.\n  SIGSTOP (19)  pausa el proceso. Continua con SIGCONT (18).\n\nUsar kill -9 como reflex es un error: no permite cleanup, queda estado roto."
+              },
+              {
+                "titulo": "Sintaxis",
+                "texto": "  kill <pid>          envia SIGTERM (default)\n  kill -9 <pid>       envia SIGKILL\n  kill -HUP <pid>     envia SIGHUP\n  pkill nginx         mata por nombre\n  killall nginx       similar a pkill"
+              }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-real",
+              "tarea": "EN TU ROCKY REAL: arranca un 'sleep 9999' en background, encuentra su PID con 'ps aux | grep sleep', y termina el proceso con un SIGTERM. Documenta los comandos.",
+              "escenarioInicial": "ejercicio-1.5.3-01-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "sleep 9999 & (background); ps aux | grep sleep; kill <pid>; verifica con ps de nuevo."
+            }
+          ]
+        },
+        {
+          "id": "1.5.4",
+          "titulo": "Procesos en background y jobs (real Rocky)",
+          "tipo": "teoria",
+          "duracionMin": 15,
+          "contenido": {
+            "introduccion": "Un proceso 'en background' corre liberando la terminal. Util para tareas largas. El shell mantiene una lista de 'jobs' asociados.",
+            "secciones": [
+              {
+                "titulo": "Operadores y comandos",
+                "texto": "  comando &       arranca en background\n  Ctrl+Z          suspende el proceso actual (lo manda a la lista de jobs como Stopped)\n  jobs            lista los jobs del shell actual\n  fg %1           trae el job 1 al foreground\n  bg %1           reanuda el job 1 en background\n  nohup cmd &     desligado del shell (sigue al cerrar terminal)\n  disown %1       quita el job de la lista del shell"
+              },
+              {
+                "titulo": "Cuando usar que",
+                "texto": "Para una sesion larga (entrenamiento de modelo, build pesado), no uses '&' simple porque al cerrar SSH el proceso muere. Mejor: 'nohup ... &', o aun mejor: usa tmux/screen (mejor experiencia y reattachable)."
+              }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-real",
+              "tarea": "EN TU ROCKY REAL: arranca un 'sleep 60 &', verifica con 'jobs' que aparece, traelo al foreground con 'fg' y observa que la terminal queda bloqueada hasta que termine. Documenta.",
+              "escenarioInicial": "ejercicio-1.5.4-01-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "Tres comandos: sleep 60 &; jobs; fg %1."
+            }
+          ]
+        }
+      ]
+    },
+
+    {
+      "id": "1.6",
+      "titulo": "Servicios systemd",
+      "descripcion": "El sistema de init de Rocky. Como inspeccionar, controlar y crear servicios. Casi todo este modulo es teoria + practica real, porque systemctl no esta en el simulador.",
+      "duracionDias": 4,
+      "lecciones": [
+        {
+          "id": "1.6.1",
+          "titulo": "Que es systemd",
+          "tipo": "teoria",
+          "duracionMin": 15,
+          "contenido": {
+            "introduccion": "systemd es PID 1 en Rocky 9. Sustituyo a SysVinit. Su unidad fundamental es la 'unit', un archivo que describe que hacer y como.",
+            "secciones": [
+              {
+                "titulo": "Tipos de units",
+                "texto": "  .service     un proceso a ejecutar (nginx, sshd, postgres)\n  .socket      un socket que activa un servicio cuando llega trafico\n  .timer       sustituto de cron, dispara servicios en horarios\n  .mount       monta un filesystem\n  .target      grupo de units (similar a runlevels antiguos)\n  .device      dispositivo udev"
+              },
+              {
+                "titulo": "Donde viven",
+                "texto": "  /usr/lib/systemd/system/    units provistos por paquetes\n  /etc/systemd/system/        units locales o overrides\n\nNUNCA editas en /usr/lib (lo sobrescribe el paquete). Para personalizar, copias o creas en /etc/systemd/system/."
+              },
+              {
+                "titulo": "Por que importa",
+                "texto": "Cualquier servicio que despliegues en Rocky (Ollama, Postgres, tu API) se controla con systemctl. Si no entiendes systemd, no puedes operar Rocky en serio. Y cuando el modelo de IA tiene que 'estar siempre arriba', es un servicio systemd con Restart=always."
+              }
+            ],
+            "puntosClave": [
+              "systemd es PID 1; controla todo lo que arranca",
+              "Las units son archivos en /usr/lib/systemd/system o /etc/systemd/system",
+              "/etc tiene prioridad sobre /usr/lib",
+              "Tipos: .service, .timer, .socket, .target, .mount"
+            ]
+          }
+        },
+        {
+          "id": "1.6.2",
+          "titulo": "systemctl: el comando estrella (real Rocky)",
+          "tipo": "teoria",
+          "duracionMin": 25,
+          "contenido": {
+            "introduccion": "systemctl es la interfaz universal a systemd. Memoriza estos verbos.",
+            "comandos": [
+              { "cmd": "systemctl status nginx", "desc": "Estado completo: corriendo?, ultimas lineas de log, PID" },
+              { "cmd": "sudo systemctl start nginx", "desc": "Arranca el servicio (no persistente)" },
+              { "cmd": "sudo systemctl stop nginx", "desc": "Detiene el servicio" },
+              { "cmd": "sudo systemctl restart nginx", "desc": "Stop + start" },
+              { "cmd": "sudo systemctl reload nginx", "desc": "Reinicia config sin reiniciar el proceso (si el servicio lo soporta)" },
+              { "cmd": "sudo systemctl enable nginx", "desc": "Lo arranca AUTO al boot" },
+              { "cmd": "sudo systemctl disable nginx", "desc": "Quita el auto-arranque" },
+              { "cmd": "sudo systemctl enable --now nginx", "desc": "enable + start de un golpe" },
+              { "cmd": "systemctl is-active nginx", "desc": "Devuelve 'active' o 'inactive'" },
+              { "cmd": "systemctl list-units --type=service", "desc": "Todos los servicios cargados" },
+              { "cmd": "systemctl daemon-reload", "desc": "Recarga units tras editar archivos .service" }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-real",
+              "tarea": "EN TU ROCKY REAL: instala nginx (sudo dnf install -y nginx), arrancalo, habilitalo al boot, y verifica con 'systemctl is-active nginx'. Despues abre http://localhost en el browser de la VM.",
+              "escenarioInicial": "ejercicio-1.6.2-01-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "dnf install + systemctl enable --now + curl localhost"
+            }
+          ]
+        },
+        {
+          "id": "1.6.3",
+          "titulo": "journalctl: lectura de logs (real Rocky)",
+          "tipo": "teoria",
+          "duracionMin": 20,
+          "contenido": {
+            "introduccion": "systemd centraliza los logs en el journal. journalctl es la interfaz para consultarlos. Reemplaza la era de buscar manualmente en /var/log/.",
+            "comandos": [
+              { "cmd": "journalctl -u nginx", "desc": "Logs del servicio nginx" },
+              { "cmd": "journalctl -u nginx -f", "desc": "Follow: muestra en vivo (como tail -f)" },
+              { "cmd": "journalctl -u nginx --since today", "desc": "Solo de hoy" },
+              { "cmd": "journalctl -u nginx --since '1 hour ago'", "desc": "Ultima hora" },
+              { "cmd": "journalctl -u nginx -p err", "desc": "Solo errores (priority)" },
+              { "cmd": "journalctl -k", "desc": "Logs del kernel" },
+              { "cmd": "journalctl -b", "desc": "Logs desde el ultimo boot" },
+              { "cmd": "journalctl -b -1", "desc": "Logs del boot anterior" }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-real",
+              "tarea": "EN TU ROCKY REAL: usando el nginx del ejercicio anterior, mira sus logs con 'sudo journalctl -u nginx --since today'. Despues haz un 'sudo systemctl restart nginx' y observa las nuevas entradas con 'sudo journalctl -u nginx -f' (Ctrl+C para salir).",
+              "escenarioInicial": "ejercicio-1.6.3-01-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "El comando -f es como tail -f."
+            }
+          ]
+        },
+        {
+          "id": "1.6.4",
+          "titulo": "Crear tu primer servicio (real Rocky)",
+          "tipo": "teoria",
+          "duracionMin": 30,
+          "contenido": {
+            "introduccion": "Vamos a las tripas: como se ve un archivo .service. Esto es el preludio del proyecto final del nivel.",
+            "secciones": [
+              {
+                "titulo": "Estructura minima",
+                "texto": "Un archivo .service tiene tres secciones:\n\n  [Unit]\n  Description=Mi servicio\n  After=network.target\n\n  [Service]\n  Type=simple\n  ExecStart=/usr/local/bin/mi-script.sh\n  Restart=on-failure\n  User=monitor\n\n  [Install]\n  WantedBy=multi-user.target"
+              },
+              {
+                "titulo": "Que significa cada cosa",
+                "texto": "[Unit] describe el servicio. After= dice de que depende.\n[Service] dice como ejecutarlo. Type=simple es el caso comun. Restart=on-failure lo reinicia si crashea.\n[Install] dice cuando engancharlo en el boot. multi-user.target = arranque normal sin GUI."
+              },
+              {
+                "titulo": "Workflow de creacion",
+                "texto": "  1. Crea el archivo en /etc/systemd/system/<nombre>.service\n  2. sudo systemctl daemon-reload   # systemd lee el nuevo unit\n  3. sudo systemctl start <nombre>\n  4. sudo systemctl status <nombre>  # verificar\n  5. sudo systemctl enable <nombre>  # auto-arranque"
+              }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-real",
+              "tarea": "EN TU ROCKY REAL: crea un .service que ejecute 'echo Hola desde systemd' y lo escriba a un log. Usa 'systemctl status' para verificar y 'journalctl -u' para ver el output. Esta es practica para el proyecto final.",
+              "escenarioInicial": "ejercicio-1.6.4-01-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "Usa Type=oneshot para servicios que ejecutan algo y terminan. ExecStart=/bin/bash -c 'echo \"Hola desde systemd\" >> /tmp/hola.log'."
+            }
+          ]
+        }
+      ]
+    },
+
+    {
+      "id": "1.7",
+      "titulo": "Networking basico",
+      "descripcion": "Inspeccion de la red: interfaces, rutas, sockets y firewall. Practica casi enteramente en Rocky real.",
+      "duracionDias": 2,
+      "lecciones": [
+        {
+          "id": "1.7.1",
+          "titulo": "ip addr y rutas (real Rocky)",
+          "tipo": "teoria",
+          "duracionMin": 20,
+          "contenido": {
+            "introduccion": "ifconfig esta deprecated en Rocky 9. La herramienta moderna es 'ip', del paquete iproute2. Mas potente, sintaxis distinta.",
+            "comandos": [
+              { "cmd": "ip addr", "desc": "Lista interfaces y sus IPs (alias: ip a)" },
+              { "cmd": "ip addr show eth0", "desc": "Solo una interfaz" },
+              { "cmd": "ip route", "desc": "Tabla de rutas (alias: ip r)" },
+              { "cmd": "ip link", "desc": "Estado fisico de las interfaces (UP/DOWN)" },
+              { "cmd": "sudo ip link set eth0 up", "desc": "Activa una interfaz" },
+              { "cmd": "ip neigh", "desc": "Tabla ARP" },
+              { "cmd": "hostname -I", "desc": "Atajo: solo las IPs locales" }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-real",
+              "tarea": "EN TU ROCKY REAL: averigua tu IP local y tu gateway por defecto. Usa 'ip a' y 'ip r'. Documenta la salida.",
+              "escenarioInicial": "ejercicio-1.7.1-01-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "ip a busca 'inet'. ip r busca 'default via'."
+            }
+          ]
+        },
+        {
+          "id": "1.7.2",
+          "titulo": "ss: sockets y conexiones (real Rocky)",
+          "tipo": "teoria",
+          "duracionMin": 15,
+          "contenido": {
+            "introduccion": "ss reemplaza al viejo netstat. Mas rapido, mejor sintaxis. Lo usaras para 'que servicio escucha en este puerto?' o 'que conexiones hay activas?'.",
+            "comandos": [
+              { "cmd": "ss -tulpn", "desc": "El conjuro magico: TCP, UDP, listening, programa, numerico" },
+              { "cmd": "ss -t", "desc": "Solo TCP" },
+              { "cmd": "ss -l", "desc": "Solo listeners" },
+              { "cmd": "ss -p", "desc": "Muestra el proceso (necesita root para PID ajenos)" }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-real",
+              "tarea": "EN TU ROCKY REAL: con nginx corriendo (del modulo 1.6), usa 'sudo ss -tulpn | grep :80' y verifica que nginx esta escuchando en el puerto 80.",
+              "escenarioInicial": "ejercicio-1.7.2-01-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "El conjuro estandar es ss -tulpn. Lo memorizaras."
+            }
+          ]
+        },
+        {
+          "id": "1.7.3",
+          "titulo": "firewall-cmd: firewalld (real Rocky)",
+          "tipo": "teoria",
+          "duracionMin": 20,
+          "contenido": {
+            "introduccion": "Rocky usa firewalld por defecto. Trabaja con 'zonas' (public, internal, dmz, etc.) y reglas que permiten/bloquean servicios o puertos.",
+            "comandos": [
+              { "cmd": "sudo firewall-cmd --state", "desc": "Esta corriendo?" },
+              { "cmd": "sudo firewall-cmd --get-default-zone", "desc": "Zona por defecto (tipicamente 'public')" },
+              { "cmd": "sudo firewall-cmd --list-all", "desc": "Lista TODA la config de la zona activa" },
+              { "cmd": "sudo firewall-cmd --add-service=http --permanent", "desc": "Permite servicio HTTP (permanente)" },
+              { "cmd": "sudo firewall-cmd --add-port=8080/tcp --permanent", "desc": "Permite puerto especifico" },
+              { "cmd": "sudo firewall-cmd --reload", "desc": "Aplica los cambios marcados como permanente" }
+            ],
+            "advertencias": [
+              "Sin --permanent los cambios desaparecen al reiniciar firewalld. Casi siempre quieres --permanent + --reload."
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-real",
+              "tarea": "EN TU ROCKY REAL: lista la config actual del firewall ('sudo firewall-cmd --list-all'). Despues abre el puerto 80 (HTTP) permanentemente y recarga. Verifica que esta listado en --list-all.",
+              "escenarioInicial": "ejercicio-1.7.3-01-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "Tres comandos: --list-all; --add-service=http --permanent; --reload; --list-all otra vez."
+            }
+          ]
+        }
+      ]
+    },
+
+    {
+      "id": "1.8",
+      "titulo": "Editores",
+      "descripcion": "Sin editor en la terminal, no puedes modificar archivos de configuracion. nano para empezar; vim para no quedarse atrapado.",
+      "duracionDias": 1,
+      "lecciones": [
+        {
+          "id": "1.8.1",
+          "titulo": "nano: el amigable (real Rocky)",
+          "tipo": "teoria",
+          "duracionMin": 15,
+          "contenido": {
+            "introduccion": "nano es el editor por defecto en muchas distros (incluyendo Rocky despues de 'dnf install nano'). Tiene la curva de aprendizaje plana: las combinaciones aparecen en pantalla.",
+            "secciones": [
+              {
+                "titulo": "Atajos basicos",
+                "texto": "  Ctrl+O    guardar (output)\n  Ctrl+X    salir\n  Ctrl+W    buscar\n  Ctrl+K    cortar linea\n  Ctrl+U    pegar\n  Ctrl+G    ayuda completa\n\nEl prefijo '^' en la ayuda significa Ctrl. M- significa Meta (normalmente Alt o Esc)."
+              },
+              {
+                "titulo": "Cuando usar nano",
+                "texto": "Para edits rapidos a archivos de config (nginx.conf, sshd_config, .bashrc) cuando no quieres pelear con vim. La mayoria de admins usan nano para 80% del trabajo y vim cuando necesitan mas potencia."
+              }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-real",
+              "tarea": "EN TU ROCKY REAL: edita tu ~/.bashrc con nano y anade un alias 'alias ll=\"ls -lah\"'. Guarda con Ctrl+O, sal con Ctrl+X. Aplica con 'source ~/.bashrc' y prueba el alias.",
+              "escenarioInicial": "ejercicio-1.8.1-01-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "Anade la linea al final. source recarga el archivo en la sesion actual."
+            }
+          ]
+        },
+        {
+          "id": "1.8.2",
+          "titulo": "vim: survival kit (real Rocky)",
+          "tipo": "teoria",
+          "duracionMin": 25,
+          "contenido": {
+            "introduccion": "Vas a abrir vim por accidente (sshd lo lanza al usar visudo, git al hacer un commit sin -m). Necesitas saber lo minimo para no quedar atrapado.",
+            "secciones": [
+              {
+                "titulo": "Modos",
+                "texto": "vim tiene MODOS. Empieza en NORMAL (no escribes texto, das comandos).\n\n  i         entra en modo INSERT (ahora si escribes)\n  Esc       vuelve a NORMAL\n  v         entra en modo VISUAL (selecciona)\n  :         entra en modo COMMAND (escribes comandos abajo)\n\nLa mayoria de tus errores son intentar escribir en NORMAL."
+              },
+              {
+                "titulo": "Lo minimo para sobrevivir",
+                "texto": "  i           empezar a escribir\n  Esc         dejar de escribir\n  :w          guardar\n  :q          salir\n  :wq         guardar y salir\n  :q!         salir SIN guardar (descartar cambios)\n  /palabra    buscar 'palabra' (n para siguiente)\n  dd          borra la linea actual (en NORMAL)\n  u           undo\n  Ctrl+R      redo"
+              },
+              {
+                "titulo": "Receta para escapar",
+                "texto": "Si vim te atrapo y no sabes que pasa:\n\n  1. Pulsa Esc varias veces (asegura que estas en NORMAL).\n  2. Escribe :q!\n  3. Enter.\n\nEsto sale sin guardar nada. Si ya hiciste cambios y quieres mantenerlos: :wq."
+              }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-real",
+              "tarea": "EN TU ROCKY REAL: ejecuta 'vim /tmp/practica.txt'. Entra en modo insert (i), escribe 'Aprendiendo Vim'. Sal de insert (Esc), guarda y cierra (:wq). Verifica con 'cat /tmp/practica.txt'.",
+              "escenarioInicial": "ejercicio-1.8.2-01-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "i para escribir, Esc para parar, :wq para guardar y salir."
+            }
+          ]
+        }
+      ]
+    },
+
+    {
+      "id": "1.9",
+      "titulo": "Proyecto Final del Nivel 1",
+      "descripcion": "Pon todo junto: usuario, sudo limitado, script bash, servicio systemd con timer, journalctl. Esto SI lo haces en tu Rocky real.",
+      "duracionDias": 2,
+      "lecciones": [
+        {
+          "id": "1.9.1",
+          "titulo": "Disk monitor: servicio + timer + sudo limitado",
+          "tipo": "proyecto",
+          "duracionMin": 120,
+          "contenido": {
+            "introduccion": "Vas a construir un sistema de monitoreo de disco completo en tu Rocky 9 real. Combina todo lo del nivel: usuario nuevo con sudo limitado, script bash, servicio systemd con timer, verificacion via journalctl.",
+            "objetivo": "Un usuario 'monitor' ejecuta automaticamente cada hora un script que registra el uso de disco en /var/log/disk-monitor.log. Si falla, journalctl lo refleja.",
+            "rutaProyecto": "../proyectos-finales/nivel1-systemd-service/",
+            "pasos": [
+              "1. Crear el usuario 'monitor' con HOME y bash.",
+              "2. Configurar sudo limitado: monitor solo puede ejecutar /usr/bin/df y /usr/bin/du.",
+              "3. Crear el script /usr/local/bin/disk-monitor.sh que registra el uso del disco.",
+              "4. Crear el unit /etc/systemd/system/disk-monitor.service.",
+              "5. Crear el timer /etc/systemd/system/disk-monitor.timer (cada hora).",
+              "6. Activar y verificar con systemctl + journalctl.",
+              "7. Esperar al menos una ejecucion y revisar /var/log/disk-monitor.log."
+            ],
+            "checklistValidacion": [
+              "El usuario monitor existe (id monitor)",
+              "monitor puede ejecutar 'sudo df -h' sin clave (sudo -l -U monitor)",
+              "El script /usr/local/bin/disk-monitor.sh existe y es ejecutable (chmod 755)",
+              "Los archivos .service y .timer estan en /etc/systemd/system/",
+              "systemctl status disk-monitor.timer muestra 'active'",
+              "Despues de 1+ hora, /var/log/disk-monitor.log tiene entradas",
+              "journalctl -u disk-monitor muestra ejecuciones exitosas"
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-proyecto",
+              "tarea": "Sigue la guia completa en proyectos-finales/nivel1-systemd-service/README.md. Usa los archivos de ejemplo que estan ahi. Cuando todo el checklist este OK, marca este ejercicio como completado.",
+              "escenarioInicial": "ejercicio-1.9.1-01-proyecto",
+              "validacion": { "tipo": "manual" },
+              "tip": "El README tiene cada comando. La unica parte 'creativa' es entender por que cada paso, no mecanizarlo."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

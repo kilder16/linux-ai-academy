@@ -1,0 +1,4 @@
+{
+  "id": "ejercicio-1.5.2-01",
+  "descripcion": "Inspeccionar CPU via /proc/cpuinfo."
+}

@@ -1,0 +1,824 @@
+{
+  "nivel": 2,
+  "titulo": "Docker Intermedio - Contenedores en serio",
+  "subtitulo": "Dockerfile profesional, compose, volumes, redes, registry",
+  "duracionEstimadaSemanas": 4,
+  "modulos": [
+    {
+      "id": "2.1",
+      "titulo": "Docker en Rocky de verdad",
+      "descripcion": "Instalacion oficial, daemon, sockets, rootless mode. Preparar Rocky para correr contenedores en serio.",
+      "duracionDias": 3,
+      "lecciones": [
+        {
+          "id": "2.1.1",
+          "titulo": "Por que Docker en Rocky (no Docker Desktop en Windows)",
+          "tipo": "teoria",
+          "duracionMin": 12,
+          "contenido": {
+            "introduccion": "Si vienes de Docker Desktop en Windows o Mac, debes entender lo que has estado usando: Docker Desktop ejecuta una VM Linux (Hyper-V o WSL2) y el cliente docker en tu host habla con el daemon dentro de esa VM. Es practico para desarrollo, pero no es como funciona Docker en produccion.\n\nEn Rocky 9 instalas docker-ce (Community Edition) directamente en el host. El daemon corre nativo, los contenedores son procesos del kernel Linux, los volumes viven en el filesystem del host. Es lo mas cercano a 'la realidad'.",
+            "secciones": [
+              {
+                "titulo": "Diferencias practicas con Docker Desktop",
+                "texto": "- En Rocky el daemon es un servicio systemd (docker.service). En Desktop es opaco.\n- En Rocky los volumes viven en /var/lib/docker/volumes. En Desktop, dentro de la VM (no son tuyos directamente).\n- En Rocky 'docker' es solo el CLI; podras usar 'podman' tambien, una alternativa sin daemon.\n- En Rocky te encargas de SELinux. Docker Desktop no tiene esa preocupacion."
+              },
+              {
+                "titulo": "Por que importa para IA",
+                "texto": "Para servir LLMs con GPU necesitas nvidia-container-toolkit instalado nativo. Eso solo funciona en Linux real, no en Docker Desktop. Aprender Docker en Rocky es la unica via para llegar al Nivel 3."
+              }
+            ],
+            "puntosClave": [
+              "Docker Desktop = wrapper sobre VM Linux; Rocky = Docker nativo",
+              "El daemon en Rocky es un servicio systemd",
+              "Volumes viven en /var/lib/docker/volumes",
+              "Para GPU + IA, Linux nativo es obligatorio"
+            ]
+          }
+        },
+        {
+          "id": "2.1.2",
+          "titulo": "Instalacion oficial docker-ce en Rocky 9",
+          "tipo": "teoria",
+          "duracionMin": 15,
+          "contenido": {
+            "introduccion": "Rocky tiene 'podman' por defecto (el reemplazo de Red Hat). Para docker-ce hay que anadir el repo oficial de Docker y desinstalar conflictos.",
+            "secciones": [
+              {
+                "titulo": "Comandos exactos para tu Rocky",
+                "texto": "# Quitar versiones viejas y conflictos\nsudo dnf remove -y podman runc buildah\n\n# Anadir el repo oficial de Docker\nsudo dnf -y install dnf-plugins-core\nsudo dnf config-manager --add-repo https://download.docker.com/linux/centos/docker-ce.repo\n\n# Instalar paquetes\nsudo dnf install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin\n\n# Iniciar y habilitar al boot\nsudo systemctl enable --now docker\n\n# Verificar\nsudo docker version\nsudo docker run --rm hello-world"
+              },
+              {
+                "titulo": "Anadir tu usuario al grupo docker",
+                "texto": "Sin esto, cada comando docker requiere sudo (porque el socket /var/run/docker.sock es propiedad de root:docker).\n\n  sudo usermod -aG docker kolh\n  newgrp docker      # recarga grupos en la sesion actual\n  docker ps          # debe funcionar sin sudo\n\nIMPORTANTE: dar acceso al daemon docker es practicamente equivalente a dar root. El proceso docker corre con privilegios y un usuario malicioso puede escapar trivialmente. En produccion considera 'rootless mode' (siguiente leccion)."
+              }
+            ],
+            "advertencias": [
+              "newgrp docker abre una subshell con grupos recargados. Si cierras y vuelves a abrir, ya estaras en el grupo correctamente.",
+              "Estar en grupo docker = tener root de facto. Solo da el acceso a usuarios de confianza."
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-real",
+              "tarea": "EN TU ROCKY REAL: instala docker-ce, anadete al grupo docker, y verifica con 'docker run --rm hello-world' que funciona sin sudo.",
+              "escenarioInicial": "ejercicio-2.1.2-01-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "Es el flujo de la seccion. Verifica ademas con 'docker info' que ves Storage Driver, Cgroup Driver, etc."
+            }
+          ]
+        },
+        {
+          "id": "2.1.3",
+          "titulo": "El daemon, sockets y rootless mode",
+          "tipo": "teoria",
+          "duracionMin": 15,
+          "contenido": {
+            "introduccion": "El comando 'docker' es un cliente. Habla con un daemon (dockerd) via un socket. Saber donde vive ese socket y como se controla es necesario para troubleshooting.",
+            "secciones": [
+              {
+                "titulo": "El socket Unix",
+                "texto": "Por defecto: /var/run/docker.sock. Permisos rwxr-xr-- root:docker.\n\nEso explica:\n- Por que necesitas sudo o estar en grupo docker para usar docker.\n- Por que la API REST de Docker tambien escucha ahi (curl --unix-socket /var/run/docker.sock http:/v1.43/containers/json).\n\nVerificar:\n  ls -l /var/run/docker.sock\n  systemctl status docker"
+              },
+              {
+                "titulo": "Rootless mode",
+                "texto": "Docker rootless ejecuta el daemon como tu usuario (sin necesidad de root o grupo docker). Mas seguro, pero limita ciertas cosas: no puede bindear puertos < 1024, networking es slirp4netns (mas lento), algunos drivers de storage no funcionan.\n\nInstalar:\n  dockerd-rootless-setuptool.sh install\n\nLuego controlas con:\n  systemctl --user start docker\n  export DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock\n\nPara IA y produccion seria, rootless es preferible cuando es viable."
+              }
+            ],
+            "puntosClave": [
+              "El cliente docker habla con dockerd via /var/run/docker.sock",
+              "Estar en grupo docker = root efectivo",
+              "Rootless mode da seguridad a costa de performance/funcionalidad",
+              "systemctl status docker es tu primer chequeo de salud"
+            ]
+          }
+        },
+        {
+          "id": "2.1.4",
+          "titulo": "Quiz: Docker en Rocky",
+          "tipo": "quiz",
+          "duracionMin": 5,
+          "contenido": {
+            "intro": "Confirmemos lo basico antes de avanzar a Dockerfile.",
+            "preguntas": [
+              {
+                "id": "q1",
+                "texto": "Que pasa cuando estas en grupo docker?",
+                "opciones": [
+                  { "id": "A", "texto": "Tienes acceso de solo lectura al daemon" },
+                  { "id": "B", "texto": "Puedes correr docker sin sudo, equivalente a root efectivo" },
+                  { "id": "C", "texto": "Solo puedes correr contenedores con privilegios bajos" },
+                  { "id": "D", "texto": "Necesitas reiniciar el sistema" }
+                ],
+                "respuesta": "B",
+                "explicacion": "Acceder al daemon docker permite montar volumenes arbitrarios y escapar trivialmente, asi que dar grupo docker es dar root."
+              },
+              {
+                "id": "q2",
+                "texto": "Donde vive el socket por defecto?",
+                "opciones": [
+                  { "id": "A", "texto": "/etc/docker.sock" },
+                  { "id": "B", "texto": "/tmp/docker.sock" },
+                  { "id": "C", "texto": "/var/run/docker.sock" },
+                  { "id": "D", "texto": "/usr/lib/docker/sock" }
+                ],
+                "respuesta": "C"
+              },
+              {
+                "id": "q3",
+                "texto": "Por que NO usar Docker Desktop para servir IA con GPU?",
+                "opciones": [
+                  { "id": "A", "texto": "Docker Desktop no soporta GPU NVIDIA en Linux nativo" },
+                  { "id": "B", "texto": "Es muy caro" },
+                  { "id": "C", "texto": "El nvidia-container-toolkit requiere Linux nativo (no la VM de Desktop)" },
+                  { "id": "D", "texto": "Docker Desktop no permite contenedores GPU" }
+                ],
+                "respuesta": "C"
+              },
+              {
+                "id": "q4",
+                "texto": "Cual es la principal ventaja de rootless mode?",
+                "opciones": [
+                  { "id": "A", "texto": "Mas rapido" },
+                  { "id": "B", "texto": "Permite bindear cualquier puerto" },
+                  { "id": "C", "texto": "El daemon no corre como root, reduciendo superficie de ataque" },
+                  { "id": "D", "texto": "Soporta mas storage drivers" }
+                ],
+                "respuesta": "C"
+              }
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "id": "2.2",
+      "titulo": "Dockerfile profesional",
+      "descripcion": "Multi-stage builds, optimizacion de capas, .dockerignore, BuildKit, eleccion de imagen base.",
+      "duracionDias": 5,
+      "lecciones": [
+        {
+          "id": "2.2.1",
+          "titulo": "Anatomia de un Dockerfile",
+          "tipo": "teoria",
+          "duracionMin": 15,
+          "contenido": {
+            "introduccion": "Un Dockerfile es una receta. Cada instruccion crea una capa (layer). Las capas son cacheables: si una capa no cambia, las que vinieron antes se reutilizan en builds futuros.",
+            "secciones": [
+              {
+                "titulo": "Las instrucciones que mas usaras",
+                "texto": "FROM imagen:tag         imagen base (siempre con tag explicito; nunca latest en produccion)\nWORKDIR /app            cambia directorio (lo crea si no existe)\nCOPY src dst            copia archivos del contexto al contenedor\nADD src dst             como COPY pero con magia (descomprime tar, fetch URLs); evitalo, prefiere COPY\nRUN comando             ejecuta en build time, crea una capa\nENV VAR=value           variable persistente\nARG VAR=default         variable solo en build time\nEXPOSE 8080             documentacion (no abre puertos realmente)\nUSER nombreusuario      cambia el user para los CMD/RUN siguientes\nCMD [\"prog\", \"arg\"]      proceso principal del contenedor (forma exec, recomendada)\nENTRYPOINT [\"prog\"]      similar a CMD pero menos overrideable; usa con CMD para args"
+              },
+              {
+                "titulo": "Por que cada capa importa",
+                "texto": "Cada RUN, COPY, ADD crea una capa con todo el delta. Si pones 'COPY . /app' antes de 'RUN npm install', cada cambio de codigo invalida la cache del install. La regla:\n\n  1. Copia primero los manifests (package.json, requirements.txt, pom.xml).\n  2. Instala dependencias (capa cacheable).\n  3. DESPUES copia el resto del codigo.\n\n  COPY package.json package-lock.json /app/\n  RUN npm ci --only=production\n  COPY . /app"
+              }
+            ],
+            "puntosClave": [
+              "Cada instruccion = una capa",
+              "Capas se cachean: minimiza invalidaciones",
+              "Copia manifests antes que codigo, instala deps, luego copia codigo",
+              "CMD usa forma exec (con corchetes) para senales correctas",
+              "Nunca uses :latest en produccion"
+            ]
+          }
+        },
+        {
+          "id": "2.2.2",
+          "titulo": "Multi-stage builds",
+          "tipo": "practica",
+          "duracionMin": 20,
+          "contenido": {
+            "introduccion": "Una imagen para build (con compilador, headers, etc.) puede pesar 1 GB. Una imagen runtime puede ser 100 MB. Multi-stage builds te dan ambos: builds en una imagen pesada, runtime en una ligera.",
+            "secciones": [
+              {
+                "titulo": "Patron tipico (Go)",
+                "texto": "FROM golang:1.21 AS builder\nWORKDIR /src\nCOPY go.mod go.sum ./\nRUN go mod download\nCOPY . .\nRUN CGO_ENABLED=0 go build -o /app/server ./cmd/server\n\nFROM gcr.io/distroless/static-debian12\nCOPY --from=builder /app/server /\nUSER nonroot\nENTRYPOINT [\"/server\"]\n\nLa imagen final tiene SOLO el binario. Sin shell, sin paquetes, sin CVEs heredados de Ubuntu base."
+              }
+            ],
+            "comandos": [
+              { "cmd": "cat /opt/myapp/Dockerfile", "desc": "Ver el Dockerfile pre-cargado del ejercicio" },
+              { "cmd": "grep FROM /opt/myapp/Dockerfile", "desc": "Contar los stages (numero de FROM)" },
+              { "cmd": "grep COPY /opt/myapp/Dockerfile", "desc": "Ver que se copia en cada stage" }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1",
+              "tarea": "Tienes un Dockerfile multi-stage en /opt/myapp/Dockerfile. Mira su contenido completo.",
+              "escenarioInicial": "ejercicio-2.2.2-01",
+              "validacion": {
+                "tipo": "comando-ejecutado",
+                "esperado": "cat /opt/myapp/Dockerfile"
+              },
+              "tip": "cat sobre la ruta indicada.",
+              "solucion": "cat /opt/myapp/Dockerfile"
+            },
+            {
+              "id": "ej2",
+              "tarea": "Cuenta cuantos stages tiene ese Dockerfile (cuenta lineas que empiezan con FROM).",
+              "escenarioInicial": "ejercicio-2.2.2-02",
+              "validacion": {
+                "tipo": "comando-ejecutado",
+                "esperado": "grep -c FROM /opt/myapp/Dockerfile"
+              },
+              "tip": "grep -c cuenta coincidencias.",
+              "solucion": "grep -c FROM /opt/myapp/Dockerfile"
+            },
+            {
+              "id": "ej3-real",
+              "tarea": "EN TU ROCKY REAL: escribe un Dockerfile para un 'hello world' en Go usando multi-stage. Construye con 'docker build -t hello-go .' y verifica el tamaño con 'docker images hello-go'. Compara con la imagen golang:1.21 base.",
+              "escenarioInicial": "ejercicio-2.2.2-03-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "El binario final deberia pesar < 10 MB con base distroless o scratch."
+            }
+          ]
+        },
+        {
+          "id": "2.2.3",
+          "titulo": "Optimizacion de capas y .dockerignore",
+          "tipo": "teoria",
+          "duracionMin": 12,
+          "contenido": {
+            "introduccion": "Builds rapidos y imagenes ligeras son resultado de dos cosas: usar la cache de capas correctamente y no copiar basura.",
+            "secciones": [
+              {
+                "titulo": ".dockerignore",
+                "texto": "Funciona como .gitignore pero para el contexto de build. Lo que aparezca aqui no se copia al daemon, ni a las capas con COPY. Imprescindible:\n\n  .git\n  node_modules\n  __pycache__\n  *.log\n  .env\n  .vscode\n\nUn .dockerignore vacio o ausente significa que enviar 'docker build' incluye TODA la carpeta (puede ser GB)."
+              },
+              {
+                "titulo": "Combinar RUN para reducir capas",
+                "texto": "Cada RUN crea capa. Encadena con && y limpia cache en el mismo RUN:\n\n  RUN apt-get update && \\\n      apt-get install -y --no-install-recommends curl ca-certificates && \\\n      rm -rf /var/lib/apt/lists/*\n\nUn solo RUN, instalado y limpiado en la misma capa. Si rm va en otra capa, los archivos se quedan en la anterior y la imagen no se reduce."
+              }
+            ],
+            "puntosClave": [
+              ".dockerignore evita enviar basura al daemon",
+              "Encadena instalacion + limpieza en UN solo RUN",
+              "Capas son inmutables: rm en otra capa NO reduce tamano",
+              "--no-install-recommends en apt es default-on en distros minimas"
+            ]
+          }
+        },
+        {
+          "id": "2.2.4",
+          "titulo": "BuildKit y eleccion de imagen base",
+          "tipo": "teoria",
+          "duracionMin": 15,
+          "contenido": {
+            "introduccion": "BuildKit es el motor de build moderno de Docker. Mas rapido, paralelo, con cache inteligente. En Docker 23+ esta on por defecto.",
+            "secciones": [
+              {
+                "titulo": "BuildKit features clave",
+                "texto": "- Builds paralelos cuando los stages no dependen entre si\n- --mount=type=cache para cachear caches de package managers entre builds\n- --mount=type=secret para pasar secrets sin que queden en capas\n\nEjemplo:\n  RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements.txt"
+              },
+              {
+                "titulo": "Eleccion de imagen base",
+                "texto": "Alpine (5 MB)        muy pequeña, musl libc (a veces incompat con Python wheels)\nDebian slim (30 MB)  glibc estandar, ligero\nUBI minimal (~80 MB) Red Hat Universal Base, recomendada en RHEL/Rocky\nDistroless           sin shell ni package manager, ideal para runtime de binarios estaticos\n\nNo hay 'mejor' — depende. Para Python evita Alpine (problemas con wheels). Para binarios Go, distroless o scratch."
+              }
+            ],
+            "puntosClave": [
+              "BuildKit es el motor moderno: paraleliza y cachea mejor",
+              "--mount=type=cache acelera reinstalaciones de deps",
+              "Alpine != bueno por defecto: musl rompe Python wheels",
+              "Distroless ideal para runtime de binarios estaticos"
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "id": "2.3",
+      "titulo": "docker-compose: stacks declarativos",
+      "descripcion": "Definir servicios, redes y volumes en YAML. La via correcta para correr varios contenedores juntos.",
+      "duracionDias": 5,
+      "lecciones": [
+        {
+          "id": "2.3.1",
+          "titulo": "Anatomia del compose.yaml",
+          "tipo": "practica",
+          "duracionMin": 18,
+          "contenido": {
+            "introduccion": "compose.yaml describe el stack completo: servicios, redes, volumes y dependencias. Un solo 'docker compose up' levanta todo.",
+            "secciones": [
+              {
+                "titulo": "Estructura minima",
+                "texto": "services:\n  db:\n    image: postgres:16\n    environment:\n      POSTGRES_PASSWORD: changeme\n    volumes:\n      - dbdata:/var/lib/postgresql/data\n    healthcheck:\n      test: [\"CMD-SHELL\", \"pg_isready -U postgres\"]\n      interval: 10s\n\n  api:\n    build: ./api\n    depends_on:\n      db:\n        condition: service_healthy\n    ports:\n      - \"8080:8080\"\n\nvolumes:\n  dbdata:\n\nClaves: depends_on con condition es lo que hace que api espere a que db este healthy. Sin condition, depends_on solo espera a que el servicio se haya iniciado, no que sea funcional."
+              }
+            ],
+            "comandos": [
+              { "cmd": "cat /opt/proyecto/compose.yaml", "desc": "Inspeccionar el compose pre-cargado" },
+              { "cmd": "grep image /opt/proyecto/compose.yaml", "desc": "Ver las imagenes usadas" },
+              { "cmd": "grep -E 'volumes|networks' /opt/proyecto/compose.yaml", "desc": "Detectar volumes y networks" }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1",
+              "tarea": "Inspecciona el archivo compose.yaml en /opt/proyecto/.",
+              "escenarioInicial": "ejercicio-2.3.1-01",
+              "validacion": {
+                "tipo": "comando-ejecutado",
+                "esperado": "cat /opt/proyecto/compose.yaml"
+              },
+              "tip": "cat sobre la ruta. Ejercicio de lectura.",
+              "solucion": "cat /opt/proyecto/compose.yaml"
+            },
+            {
+              "id": "ej2",
+              "tarea": "Cuenta cuantos servicios estan definidos en /opt/proyecto/compose.yaml (lineas que tengan 'image:' o 'build:').",
+              "escenarioInicial": "ejercicio-2.3.1-02",
+              "validacion": {
+                "tipo": "comando-ejecutado",
+                "esperado": "grep -cE 'image:|build:' /opt/proyecto/compose.yaml"
+              },
+              "tip": "grep -c con regex extendida (-E) y operador OR (|).",
+              "solucion": "grep -cE 'image:|build:' /opt/proyecto/compose.yaml"
+            }
+          ]
+        },
+        {
+          "id": "2.3.2",
+          "titulo": "Servicios, dependencias, profiles",
+          "tipo": "teoria",
+          "duracionMin": 15,
+          "contenido": {
+            "introduccion": "Los stacks reales tienen DB, API, frontend, workers, cache, monitoring. Hay que orquestar quien arranca cuando, que servicios son opcionales y cual depende de cual.",
+            "secciones": [
+              {
+                "titulo": "depends_on con condition",
+                "texto": "service_started: con que el contenedor empiece basta\nservice_healthy:   espera a que healthcheck pase\nservice_completed_successfully: espera a que termine con exit 0 (util para migrations)\n\nEjemplo realista con migraciones:\n  migrate:\n    image: my-app:latest\n    command: [\"migrate\", \"up\"]\n    depends_on:\n      db: { condition: service_healthy }\n  api:\n    image: my-app:latest\n    depends_on:\n      migrate: { condition: service_completed_successfully }"
+              },
+              {
+                "titulo": "Profiles",
+                "texto": "Servicios opcionales: solo arrancan si pides el profile.\n\n  services:\n    debug-tools:\n      image: alpine\n      profiles: [debug]\n\nEnable: docker compose --profile debug up\nSin --profile, debug-tools no arranca."
+              }
+            ]
+          }
+        },
+        {
+          "id": "2.3.3",
+          "titulo": "Variables de entorno y .env",
+          "tipo": "teoria",
+          "duracionMin": 12,
+          "contenido": {
+            "introduccion": "Nunca pongas secretos en compose.yaml. Usa archivos .env y variables del shell.",
+            "secciones": [
+              {
+                "titulo": "Tres formas de pasar variables",
+                "texto": "1) Inline en compose:\n   environment:\n     POSTGRES_PASSWORD: changeme\n\n2) Desde .env (mismo dir que compose):\n   environment:\n     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}\n   # .env contiene POSTGRES_PASSWORD=secreto-real\n\n3) Archivo separado por servicio:\n   env_file:\n     - ./api.env\n\n.env va a .gitignore SIEMPRE. Para production: secrets de Docker o un secret manager (Vault, AWS Secrets Manager)."
+              }
+            ],
+            "advertencias": [
+              "compose.yaml ENTRA al repo; .env NUNCA. Si por error commiteas .env con secretos, rotalos inmediatamente."
+            ]
+          }
+        },
+        {
+          "id": "2.3.4",
+          "titulo": "Practica compose: stack pequeno (real)",
+          "tipo": "teoria",
+          "duracionMin": 25,
+          "contenido": {
+            "introduccion": "Aplicar todo a tu Rocky real. Esto es preludio del proyecto final.",
+            "secciones": [
+              {
+                "titulo": "Stack de prueba: nginx + postgres",
+                "texto": "Crea ~/practica-compose/compose.yaml con:\n\nservices:\n  db:\n    image: postgres:16\n    environment:\n      POSTGRES_PASSWORD: ${DB_PASSWORD}\n    volumes:\n      - dbdata:/var/lib/postgresql/data\n    healthcheck:\n      test: [\"CMD-SHELL\", \"pg_isready -U postgres\"]\n      interval: 10s\n\n  web:\n    image: nginx:1.27\n    ports:\n      - \"8080:80\"\n    depends_on:\n      db: { condition: service_healthy }\n    restart: unless-stopped\n\nvolumes:\n  dbdata:\n\nY un .env con DB_PASSWORD=cambiame123."
+              }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-real",
+              "tarea": "EN TU ROCKY REAL: crea el stack de la seccion (compose + .env), levantalo con 'docker compose up -d', verifica con 'docker compose ps' que ambos servicios estan healthy. Accede a http://localhost:8080 y veras la pagina default de nginx.",
+              "escenarioInicial": "ejercicio-2.3.4-01-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "docker compose up -d para detached. logs con 'docker compose logs -f db'."
+            },
+            {
+              "id": "ej2-real",
+              "tarea": "EN TU ROCKY REAL: con el stack arriba, baja solo el servicio db y observa que pasa con nginx ('docker compose stop db'). Despues 'docker compose up -d db' y verifica que nginx sigue corriendo.",
+              "escenarioInicial": "ejercicio-2.3.4-02-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "docker compose stop SERVICIO. nginx no depende RUNTIME de db en este compose, solo en startup."
+            }
+          ]
+        },
+        {
+          "id": "2.3.5",
+          "titulo": "Quiz: docker-compose",
+          "tipo": "quiz",
+          "duracionMin": 5,
+          "contenido": {
+            "intro": "Cinco preguntas sobre compose.",
+            "preguntas": [
+              {
+                "id": "q1",
+                "texto": "Que hace 'depends_on: { db: { condition: service_healthy } }'?",
+                "opciones": [
+                  { "id": "A", "texto": "El api se reinicia si db cae" },
+                  { "id": "B", "texto": "El api espera a que db tenga healthcheck OK antes de arrancar" },
+                  { "id": "C", "texto": "El api solo arranca si db existe" },
+                  { "id": "D", "texto": "Reduce el uso de memoria" }
+                ],
+                "respuesta": "B"
+              },
+              {
+                "id": "q2",
+                "texto": "Donde NO debes poner secretos?",
+                "opciones": [
+                  { "id": "A", "texto": "En el archivo .env" },
+                  { "id": "B", "texto": "En compose.yaml versionado en git" },
+                  { "id": "C", "texto": "En env_file separado fuera del repo" },
+                  { "id": "D", "texto": "En un secret manager externo" }
+                ],
+                "respuesta": "B"
+              },
+              {
+                "id": "q3",
+                "texto": "Que hace un 'profile' en compose?",
+                "opciones": [
+                  { "id": "A", "texto": "Limita los recursos del servicio" },
+                  { "id": "B", "texto": "Servicios solo se levantan si se pasa --profile NOMBRE" },
+                  { "id": "C", "texto": "Es un alias del nombre del servicio" },
+                  { "id": "D", "texto": "Define la imagen base" }
+                ],
+                "respuesta": "B"
+              },
+              {
+                "id": "q4",
+                "texto": "'restart: unless-stopped' significa:",
+                "opciones": [
+                  { "id": "A", "texto": "Siempre reinicia, sin excepcion" },
+                  { "id": "B", "texto": "Reinicia salvo si paraste manualmente con docker stop" },
+                  { "id": "C", "texto": "Reinicia solo en caso de error" },
+                  { "id": "D", "texto": "No reinicia nunca" }
+                ],
+                "respuesta": "B"
+              }
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "id": "2.4",
+      "titulo": "Volumenes y datos persistentes",
+      "descripcion": "Bind mounts, named volumes, backups y el clasico problema de PUID/PGID.",
+      "duracionDias": 3,
+      "lecciones": [
+        {
+          "id": "2.4.1",
+          "titulo": "Bind mounts vs named volumes",
+          "tipo": "teoria",
+          "duracionMin": 15,
+          "contenido": {
+            "introduccion": "Los contenedores son efimeros. Si quieres que datos sobrevivan, los montas desde fuera.",
+            "secciones": [
+              {
+                "titulo": "Bind mount",
+                "texto": "Mapea una ruta del host a una del contenedor.\n\n  docker run -v /opt/data:/var/lib/data myapp\n  o en compose:\n    volumes:\n      - /opt/data:/var/lib/data\n\nVentajas: ves los archivos directamente. Desventajas: dependes de paths absolutos del host, problemas de permisos (UID), no portable."
+              },
+              {
+                "titulo": "Named volume",
+                "texto": "Docker maneja el storage. Tu solo nombras el volumen.\n\n  volumes:\n    - dbdata:/var/lib/postgresql/data\n\nDocker pone los datos en /var/lib/docker/volumes/<nombre>/_data/. Ventajas: portable, gestionado, drivers (NFS, etc). Desventajas: archivos no obvios.\n\nRegla: para datos de aplicaciones (DBs, caches), named volumes. Para configuracion o codigo en development, bind mounts."
+              }
+            ],
+            "puntosClave": [
+              "Bind mount = ruta host -> contenedor (no portable)",
+              "Named volume = Docker gestiona (portable, recomendado para datos)",
+              "Datos en /var/lib/docker/volumes/<nombre>/_data/",
+              "Para development con hot-reload: bind mount del codigo"
+            ]
+          }
+        },
+        {
+          "id": "2.4.2",
+          "titulo": "Backups y permisos (PUID/PGID)",
+          "tipo": "teoria",
+          "duracionMin": 15,
+          "contenido": {
+            "introduccion": "Dos problemas clasicos que te quemaran si no los conoces: hacer backups de volumes (no solo del compose), y permisos cuando el contenedor escribe archivos como UID que no es el tuyo.",
+            "secciones": [
+              {
+                "titulo": "Backup de un named volume",
+                "texto": "Patron estandar usando un contenedor temporal:\n\n  docker run --rm \\\n    -v dbdata:/source:ro \\\n    -v $(pwd):/backup \\\n    alpine tar czf /backup/dbdata-$(date +%F).tar.gz -C /source .\n\nGenera dbdata-2026-05-03.tar.gz en tu directorio actual con todo el contenido del volume."
+              },
+              {
+                "titulo": "El problema PUID/PGID",
+                "texto": "Imagen tipica de servicio (linuxserver.io, etc) corre como UID 1000 dentro. Si tu UID en el host es 1001, los archivos creados en bind mount te apareceran como 'no editables'.\n\nSolucion 1: pasar PUID/PGID via env (las imagenes de linuxserver lo soportan):\n  environment:\n    PUID: 1000\n    PGID: 1000\n\nSolucion 2: chown post-creacion:\n  docker compose exec myservice chown -R 1000:1000 /data\n\nNo hay solucion universal; depende de la imagen. Cuando algo no funciona en bind mounts, el primer chequeo es 'ls -lan' del host."
+              }
+            ]
+          }
+        },
+        {
+          "id": "2.4.3",
+          "titulo": "Practica volumes (real)",
+          "tipo": "teoria",
+          "duracionMin": 20,
+          "contenido": {
+            "introduccion": "Aplicacion de los conceptos en tu Rocky real.",
+            "secciones": []
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-real",
+              "tarea": "EN TU ROCKY REAL: lista todos los named volumes con 'docker volume ls'. Inspecciona uno con 'docker volume inspect <nombre>' y mira la propiedad Mountpoint.",
+              "escenarioInicial": "ejercicio-2.4.3-01-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "Mountpoint suele ser /var/lib/docker/volumes/<vol>/_data."
+            },
+            {
+              "id": "ej2-real",
+              "tarea": "EN TU ROCKY REAL: backup el volume 'dbdata' (del stack de 2.3.4) usando el patron de la leccion. Verifica el .tar.gz generado.",
+              "escenarioInicial": "ejercicio-2.4.3-02-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "tar czf desde un contenedor temporal alpine."
+            }
+          ]
+        }
+      ]
+    },
+
+    {
+      "id": "2.5",
+      "titulo": "Redes Docker",
+      "descripcion": "Drivers de red, DNS interno, exposicion vs publicacion.",
+      "duracionDias": 3,
+      "lecciones": [
+        {
+          "id": "2.5.1",
+          "titulo": "Drivers: bridge, host, none, overlay",
+          "tipo": "teoria",
+          "duracionMin": 15,
+          "contenido": {
+            "introduccion": "Docker tiene varios drivers de red. El que tu uses 99% del tiempo es 'bridge' (el default).",
+            "secciones": [
+              {
+                "titulo": "Los cuatro principales",
+                "texto": "bridge:    aislado, default. Cada contenedor obtiene IP en 172.17.x.x/16 (default bridge) o en una red custom. Comunicacion entre contenedores via DNS por nombre de servicio.\nhost:      contenedor comparte el namespace de red del host. NO recomendado salvo casos puntuales (alto rendimiento, herramientas de red).\nnone:      sin red. Util para sandbox.\noverlay:   redes que abarcan multiples hosts (Swarm o cluster). No relevante hasta Nivel 4."
+              },
+              {
+                "titulo": "Por que crear redes custom",
+                "texto": "El bridge default NO tiene DNS por nombre de contenedor (legacy). Crea redes custom (compose lo hace por ti):\n\n  networks:\n    backend:\n  services:\n    db:\n      networks: [backend]\n    api:\n      networks: [backend]\n\nAhora 'api' resuelve 'db' como hostname. Sin esto, tendrias que pasar IPs explicitas."
+              }
+            ],
+            "puntosClave": [
+              "bridge default no tiene DNS por nombre. Compose crea bridges custom con DNS",
+              "host driver = sin aislamiento; rara vez necesario",
+              "DNS interno: nombre del servicio = hostname dentro de la red",
+              "overlay = multi-host (Nivel 4)"
+            ]
+          }
+        },
+        {
+          "id": "2.5.2",
+          "titulo": "Exposicion vs publicacion",
+          "tipo": "teoria",
+          "duracionMin": 12,
+          "contenido": {
+            "introduccion": "Confusion comun: EXPOSE en Dockerfile no abre puertos al host. Solo es documentacion. Para exponer al host, debes 'publicar' con -p o 'ports:' en compose.",
+            "secciones": [
+              {
+                "titulo": "Forma de publicacion",
+                "texto": "ports:\n  - \"8080:80\"        # mapea host:8080 -> contenedor:80\n  - \"127.0.0.1:8080:80\"  # solo localhost (NO accesible desde la LAN)\n  - \"8080\"           # puerto random del host -> 8080 del contenedor\n\nEn el comando docker:\n  docker run -p 8080:80 nginx"
+              },
+              {
+                "titulo": "Solo comunicacion interna (mas seguro)",
+                "texto": "Si un servicio NO debe ser accesible desde fuera del stack (DB, redis), NO publiques puertos. Solo otros servicios en la misma network lo veran.\n\n  services:\n    db:\n      image: postgres\n      # SIN ports:\n    api:\n      ports: [\"8080:8080\"]\n\nLa DB es accesible desde api por hostname 'db', pero invisible desde el host externo. Esta es la postura estandar para arquitecturas seguras."
+              }
+            ]
+          }
+        },
+        {
+          "id": "2.5.3",
+          "titulo": "Practica redes (real)",
+          "tipo": "teoria",
+          "duracionMin": 15,
+          "contenido": {
+            "introduccion": "Verificar todo lo anterior en tu Rocky.",
+            "secciones": []
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-real",
+              "tarea": "EN TU ROCKY REAL: con el stack del modulo 2.3 corriendo, lista las redes con 'docker network ls' e inspecciona la network del proyecto con 'docker network inspect <nombre>'. Identifica las IPs asignadas a db y web.",
+              "escenarioInicial": "ejercicio-2.5.3-01-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "Compose crea una red llamada <directorio>_default."
+            },
+            {
+              "id": "ej2-real",
+              "tarea": "EN TU ROCKY REAL: desde dentro del contenedor 'web', haz ping a 'db' por hostname. 'docker compose exec web ping -c 2 db'. Confirma que resuelve.",
+              "escenarioInicial": "ejercicio-2.5.3-02-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "Si nginx no tiene ping, usa 'getent hosts db' o 'curl -v db:5432'."
+            }
+          ]
+        }
+      ]
+    },
+
+    {
+      "id": "2.6",
+      "titulo": "Logs, healthchecks, restart policies",
+      "descripcion": "Hacer que los contenedores se observen y se recuperen solos.",
+      "duracionDias": 2,
+      "lecciones": [
+        {
+          "id": "2.6.1",
+          "titulo": "Logs: drivers y consumo",
+          "tipo": "teoria",
+          "duracionMin": 12,
+          "contenido": {
+            "introduccion": "Por defecto Docker usa el driver json-file: cada contenedor escribe sus logs a un JSON en disco. Sin rotacion, llena tu disco. Configuralo o usa journald.",
+            "secciones": [
+              {
+                "titulo": "json-file con rotacion",
+                "texto": "En /etc/docker/daemon.json:\n\n{\n  \"log-driver\": \"json-file\",\n  \"log-opts\": {\n    \"max-size\": \"50m\",\n    \"max-file\": \"3\"\n  }\n}\n\nDespues: sudo systemctl restart docker. Aplica solo a contenedores nuevos.\n\nEn compose por servicio:\n  logging:\n    driver: json-file\n    options:\n      max-size: \"50m\"\n      max-file: \"3\""
+              },
+              {
+                "titulo": "journald (integrado con systemd)",
+                "texto": "{\n  \"log-driver\": \"journald\"\n}\n\nLogs van al journal del host, accesibles con 'journalctl CONTAINER_NAME=mi-app'. Mas conveniente si ya usas journalctl.\n\nVer logs (cualquier driver): 'docker logs -f <ctr>' siempre funciona."
+              }
+            ]
+          }
+        },
+        {
+          "id": "2.6.2",
+          "titulo": "Healthchecks y restart policies",
+          "tipo": "teoria",
+          "duracionMin": 12,
+          "contenido": {
+            "introduccion": "Healthcheck = un comando que se ejecuta periodicamente para decidir si el contenedor esta sano. Restart policy = que hacer si crashea.",
+            "secciones": [
+              {
+                "titulo": "Healthcheck en Dockerfile",
+                "texto": "HEALTHCHECK --interval=30s --timeout=3s --retries=3 \\\n  CMD curl -fsS http://localhost:8080/healthz || exit 1\n\nO en compose:\n  healthcheck:\n    test: [\"CMD\", \"curl\", \"-fsS\", \"http://localhost:8080/healthz\"]\n    interval: 30s\n    timeout: 3s\n    retries: 3\n    start_period: 10s\n\nstart_period evita marcar como unhealthy mientras el servicio aun esta arrancando."
+              },
+              {
+                "titulo": "Restart policies",
+                "texto": "no:                  default, no se reinicia\non-failure[:N]:      reinicia si exit code != 0, hasta N veces\nalways:              siempre reinicia, incluso si fue parado por user\nunless-stopped:      siempre, salvo si lo paraste explicitamente\n\nEn produccion: unless-stopped es el default sano. always puede causar bucles si tu servicio crashea por config rota."
+              }
+            ]
+          }
+        },
+        {
+          "id": "2.6.3",
+          "titulo": "Limites de recursos",
+          "tipo": "teoria",
+          "duracionMin": 10,
+          "contenido": {
+            "introduccion": "Sin limits, un contenedor puede comerse toda la RAM del host. En produccion siempre pon techos.",
+            "secciones": [
+              {
+                "titulo": "En docker run y compose",
+                "texto": "docker run --memory=512m --cpus=1.5 myapp\n\nEn compose:\n  deploy:\n    resources:\n      limits:\n        cpus: '1.5'\n        memory: 512M\n      reservations:\n        memory: 256M\n\nlimit = techo. reservation = minimo garantizado.\n\nSi un contenedor pasa el limit de memoria, OOM killer lo mata. Aparece en 'dmesg' del host."
+              }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-real",
+              "tarea": "EN TU ROCKY REAL: lanza un contenedor con limit de memoria intencionalmente bajo (--memory=10m) corriendo un programa hambriento (ej. 'docker run --rm --memory=10m alpine sh -c \"yes | head -c 50m\"'). Observa que es matado por OOM.",
+              "escenarioInicial": "ejercicio-2.6.3-01-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "yes | head -c 50m intenta acumular 50 MB; con memory=10m falla."
+            }
+          ]
+        }
+      ]
+    },
+
+    {
+      "id": "2.7",
+      "titulo": "Registry privado",
+      "descripcion": "Hospedar tu propio registry para imagenes internas. Push/pull con auth.",
+      "duracionDias": 2,
+      "lecciones": [
+        {
+          "id": "2.7.1",
+          "titulo": "Que es un registry y para que sirve",
+          "tipo": "teoria",
+          "duracionMin": 10,
+          "contenido": {
+            "introduccion": "Docker Hub es un registry. ghcr.io es un registry. Tu propia maquina puede ser un registry. Es solo un servicio HTTP que sirve imagenes Docker.",
+            "secciones": [
+              {
+                "titulo": "Por que tener uno propio",
+                "texto": "- Imagenes con codigo propietario que no van a registries publicos.\n- Reduce ancho de banda en clusters internos.\n- Control total sobre retencion y politicas.\n- Cumplimiento: ciertos clientes (gobierno, banca) exigen que las imagenes esten en infra interna.\n\nEn SEDAPAL, un registry interno seria estandar para no depender del internet en deploys productivos."
+              }
+            ]
+          }
+        },
+        {
+          "id": "2.7.2",
+          "titulo": "Levantar un registry local (real)",
+          "tipo": "teoria",
+          "duracionMin": 18,
+          "contenido": {
+            "introduccion": "El comando mas simple del mundo. La complejidad real esta en TLS y auth.",
+            "secciones": [
+              {
+                "titulo": "Registry basico (HTTP, sin auth)",
+                "texto": "docker run -d -p 5000:5000 --name registry \\\n  -v registry-data:/var/lib/registry \\\n  --restart unless-stopped \\\n  registry:2.8\n\nUsalo:\n  docker tag mi-imagen:v1 localhost:5000/mi-imagen:v1\n  docker push localhost:5000/mi-imagen:v1\n  docker pull localhost:5000/mi-imagen:v1\n\nDocker rechaza HTTP por defecto. Tienes que agregarlo a 'insecure-registries' en /etc/docker/daemon.json:\n\n{\n  \"insecure-registries\": [\"localhost:5000\"]\n}\n\nLuego: sudo systemctl restart docker."
+              },
+              {
+                "titulo": "Listar imagenes",
+                "texto": "El registry no tiene UI built-in. Usa el API:\n\n  curl http://localhost:5000/v2/_catalog\n  curl http://localhost:5000/v2/<imagen>/tags/list\n\nPara UI: registry-ui o un proyecto OSS encima."
+              }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-real",
+              "tarea": "EN TU ROCKY REAL: levanta un registry local en puerto 5000, agregalo a insecure-registries, y haz push de cualquier imagen pequena (ej. alpine:latest) a localhost:5000/test:v1. Verifica con curl al API.",
+              "escenarioInicial": "ejercicio-2.7.2-01-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "Despues de agregar a insecure-registries, sudo systemctl restart docker. docker tag origen destino antes del push."
+            }
+          ]
+        },
+        {
+          "id": "2.7.3",
+          "titulo": "Push/pull con TLS y auth (real)",
+          "tipo": "teoria",
+          "duracionMin": 20,
+          "contenido": {
+            "introduccion": "Para produccion, TLS y autenticacion basica como minimo. En realidad usarias algo como Harbor que provee todo el stack.",
+            "secciones": [
+              {
+                "titulo": "Setup minimo TLS + htpasswd",
+                "texto": "1. Genera cert (autofirmado para LAN):\n   openssl req -x509 -newkey rsa:4096 -keyout key.pem -out cert.pem -days 365 -nodes -subj \"/CN=registry.local\"\n\n2. Genera credenciales:\n   docker run --rm --entrypoint htpasswd httpd:2 -Bbn admin clavefuerte > htpasswd\n\n3. Compose:\n   services:\n     registry:\n       image: registry:2.8\n       ports: [\"5000:5000\"]\n       volumes:\n         - ./certs:/certs\n         - ./auth:/auth\n         - data:/var/lib/registry\n       environment:\n         REGISTRY_HTTP_TLS_CERTIFICATE: /certs/cert.pem\n         REGISTRY_HTTP_TLS_KEY: /certs/key.pem\n         REGISTRY_AUTH: htpasswd\n         REGISTRY_AUTH_HTPASSWD_REALM: KOLH\n         REGISTRY_AUTH_HTPASSWD_PATH: /auth/htpasswd\n   volumes:\n     data:\n\n4. Login:\n   docker login registry.local:5000"
+              }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-real",
+              "tarea": "EN TU ROCKY REAL: extiende tu registry con TLS autofirmado y htpasswd. Haz push autenticado tras 'docker login'. Verifica que sin login, el push falla.",
+              "escenarioInicial": "ejercicio-2.7.3-01-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "Si usas cert autofirmado, anade el CA a /etc/docker/certs.d/registry.local:5000/ca.crt."
+            }
+          ]
+        }
+      ]
+    },
+
+    {
+      "id": "2.8",
+      "titulo": "Proyecto Final del Nivel 2",
+      "descripcion": "Stack productivo completo con compose: Postgres + API + Nginx con healthchecks, restart, network privada.",
+      "duracionDias": 3,
+      "lecciones": [
+        {
+          "id": "2.8.1",
+          "titulo": "Stack Postgres + API + Nginx",
+          "tipo": "proyecto",
+          "duracionMin": 180,
+          "contenido": {
+            "introduccion": "Despliega el stack canonico: Postgres detras, API REST en medio, Nginx como reverse proxy al frente. Toda la red interna es privada; solo Nginx expone al host.",
+            "objetivo": "Un stack docker compose con tres servicios donde solo Nginx es accesible desde el host (puerto 8080), API y DB viven en red interna. Healthchecks en cada servicio. Datos persisten en volume.",
+            "rutaProyecto": "../proyectos-finales/nivel2-stack-compose/",
+            "pasos": [
+              "1. Disenar la API (Node Express o Spring Boot, lo que prefieras). Endpoint /healthz que devuelve 200, /api/items que lista de DB.",
+              "2. Escribir Dockerfile multi-stage para la API.",
+              "3. Escribir compose.yaml con db (postgres), api (build local), nginx (reverse proxy) en una network privada.",
+              "4. Configurar nginx.conf con upstream apuntando a 'api:8080'.",
+              "5. Healthchecks: pg_isready en db, curl /healthz en api, curl localhost:80 en nginx.",
+              "6. Restart unless-stopped en los tres.",
+              "7. Solo nginx publica puerto al host (8080:80). DB y API sin ports:.",
+              "8. Volume named para los datos de postgres.",
+              "9. Verificar que desde otra maquina de la LAN puedas curl http://<rocky-ip>:8080/api/items.",
+              "10. Documentar cada decision en un README dentro del proyecto."
+            ],
+            "checklistValidacion": [
+              "compose.yaml tiene exactamente 3 servicios (db, api, nginx)",
+              "Solo nginx tiene 'ports:' (8080:80)",
+              "DB y API estan unicamente en network interna",
+              "Cada servicio tiene healthcheck que pasa",
+              "restart: unless-stopped en los tres",
+              "Volume named para postgres (sobrevive 'docker compose down')",
+              "API conecta a postgres usando hostname 'db' (no IP)",
+              "nginx hace reverse proxy a 'api:8080'",
+              "curl http://localhost:8080/api/items devuelve 200 con datos",
+              "README explica POR QUE de cada decision (no solo que)"
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-proyecto",
+              "tarea": "Sigue la guia completa en proyectos-finales/nivel2-stack-compose/README.md. Cuando todo el checklist este OK, marca este ejercicio como completado.",
+              "escenarioInicial": "ejercicio-2.8.1-01-proyecto",
+              "validacion": { "tipo": "manual" },
+              "tip": "El proyecto-final del Nivel 1 (systemd) puede seguir corriendo en paralelo. No interfiere."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

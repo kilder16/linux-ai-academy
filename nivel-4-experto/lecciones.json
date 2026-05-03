@@ -1,0 +1,454 @@
+{
+  "nivel": 4,
+  "titulo": "Experto - Plataforma multi-modelo lista para SEDAPAL",
+  "subtitulo": "Hardening, backups, k3s, CI/CD, observabilidad, tuning",
+  "duracionEstimadaSemanas": 4,
+  "modulos": [
+    {
+      "id": "4.1",
+      "titulo": "Hardening Rocky",
+      "descripcion": "SELinux, fail2ban, auditd, SSH hardening. Lo minimo para que un servidor sobreviva a internet.",
+      "duracionDias": 5,
+      "lecciones": [
+        {
+          "id": "4.1.1",
+          "titulo": "SELinux: enforcing es tu amigo",
+          "tipo": "teoria",
+          "duracionMin": 20,
+          "contenido": {
+            "introduccion": "SELinux es Mandatory Access Control: aunque seas root, una politica te puede impedir hacer algo. La mayoria de la gente lo desactiva al primer error. No lo hagas en produccion: aprende a diagnosticar y crear politicas.",
+            "secciones": [
+              {
+                "titulo": "Modos",
+                "texto": "enforcing: SELinux bloquea y registra (recomendado).\npermissive: solo registra, no bloquea (util para diagnostico inicial).\ndisabled: apagado (no hagas esto en produccion).\n\nVerificar: getenforce\nCambiar temporalmente: sudo setenforce 0 (a permissive)\nPersistente: editar /etc/selinux/config y reiniciar."
+              },
+              {
+                "titulo": "Contextos",
+                "texto": "Cada archivo tiene un 'contexto SELinux'. ls -lZ los muestra.\n\n-rw-r--r--. root root unconfined_u:object_r:httpd_sys_content_t:s0 index.html\n\nEl tipo (httpd_sys_content_t) determina que procesos pueden tocarlo. Si nginx (corre como httpd_t) intenta leer un archivo con tipo user_home_t, SELinux lo niega aunque los permisos Unix lo permitan."
+              },
+              {
+                "titulo": "Diagnostico de denegaciones",
+                "texto": "sudo ausearch -m AVC -ts recent\nsudo journalctl _AUDIT_TYPE=AVC --since today\n\nPara crear una politica custom a partir de denegaciones:\n  sudo audit2allow -a -M mi-policy\n  sudo semodule -i mi-policy.pp\n\nNUNCA usar setenforce 0 como solucion; siempre crear policy."
+              }
+            ],
+            "puntosClave": [
+              "enforcing en produccion, NO disabled",
+              "Contextos > permisos Unix para SELinux",
+              "ausearch es tu amigo para diagnosticar",
+              "audit2allow + semodule para policies custom"
+            ]
+          }
+        },
+        {
+          "id": "4.1.2",
+          "titulo": "Hardening de SSH",
+          "tipo": "teoria",
+          "duracionMin": 15,
+          "contenido": {
+            "introduccion": "SSH es la puerta principal. Por defecto Rocky permite login con clave de root y password. Eso es internet attack surface.",
+            "secciones": [
+              {
+                "titulo": "Cambios minimos en /etc/ssh/sshd_config",
+                "texto": "Port 2222                       # cambia el default 22\nPermitRootLogin no              # nunca root directo\nPasswordAuthentication no       # solo claves\nPubkeyAuthentication yes\nAllowUsers kolh                 # whitelist explicita\nClientAliveInterval 300         # corta sesiones idle\nMaxAuthTries 3\n\nDespues: sudo systemctl restart sshd. Y abre el nuevo puerto en firewalld:\n  sudo firewall-cmd --add-port=2222/tcp --permanent\n  sudo firewall-cmd --reload\n\nPRUEBA conectarte por el nuevo puerto ANTES de cerrar la sesion actual. Si te bloqueas, necesitaras consola fisica."
+              }
+            ],
+            "advertencias": [
+              "SIEMPRE prueba la nueva config sin cerrar la vieja sesion. Si quedas locked, necesitas consola fisica para revertir."
+            ]
+          }
+        },
+        {
+          "id": "4.1.3",
+          "titulo": "fail2ban: bloqueo automatico de fuerza bruta",
+          "tipo": "teoria",
+          "duracionMin": 12,
+          "contenido": {
+            "introduccion": "fail2ban monitorea logs y bloquea IPs que fallan login muchas veces. Default jail de SSH es la primera defensa.",
+            "secciones": [
+              {
+                "titulo": "Setup minimo",
+                "texto": "sudo dnf install -y fail2ban\nsudo systemctl enable --now fail2ban\n\n# Crear jail.local con override\nsudo bash -c 'cat > /etc/fail2ban/jail.local <<EOF\n[DEFAULT]\nbantime = 1h\nfindtime = 10m\nmaxretry = 3\n\n[sshd]\nenabled = true\nport = 2222\nEOF'\n\nsudo systemctl restart fail2ban\nsudo fail2ban-client status\nsudo fail2ban-client status sshd"
+              }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-real",
+              "tarea": "EN TU ROCKY REAL: instala fail2ban con jail SSH. Desde otra maquina, intenta SSH con clave incorrecta 4 veces. Confirma que tu IP esta baneada con 'sudo fail2ban-client status sshd'.",
+              "escenarioInicial": "ejercicio-4.1.3-01-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "Si te baneas a ti mismo, desbanea con: sudo fail2ban-client set sshd unbanip TU.IP."
+            }
+          ]
+        },
+        {
+          "id": "4.1.4",
+          "titulo": "auditd y aureport",
+          "tipo": "teoria",
+          "duracionMin": 12,
+          "contenido": {
+            "introduccion": "auditd registra eventos del kernel: cambios a archivos sensibles, ejecucion de comandos privilegiados, fallas de SELinux.",
+            "secciones": [
+              {
+                "titulo": "Reglas tipicas",
+                "texto": "/etc/audit/rules.d/sedapal.rules:\n\n# Vigilar cambios a /etc/passwd, /etc/shadow, sudoers\n-w /etc/passwd -p wa -k passwd_changes\n-w /etc/shadow -p wa -k shadow_changes\n-w /etc/sudoers -p wa -k sudoers_changes\n-w /etc/sudoers.d -p wa -k sudoers_changes\n\n# Reglas inmutables (lock al final)\n-e 2\n\nReporte:\n  sudo augenrules --load && sudo systemctl restart auditd\n  sudo aureport --summary\n  sudo aureport -k       # eventos por key"
+              }
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "id": "4.2",
+      "titulo": "Backups serios",
+      "descripcion": "rsync con --link-dest, restic con repo cifrado, LVM snapshots, estrategia 3-2-1.",
+      "duracionDias": 3,
+      "lecciones": [
+        {
+          "id": "4.2.1",
+          "titulo": "Estrategia 3-2-1",
+          "tipo": "teoria",
+          "duracionMin": 10,
+          "contenido": {
+            "introduccion": "3 copias, 2 medios distintos, 1 offsite. Es el estandar minimo. Si solo tienes una copia, no tienes backup.",
+            "secciones": [
+              {
+                "titulo": "Aplicacion practica",
+                "texto": "Para tu IA local:\n- Copia 1: en el host (snapshots LVM, dumps SQL, /var/lib/docker/volumes).\n- Copia 2: en NAS o disco externo USB con rsync.\n- Copia 3: cifrada en S3 (AWS, Cloudflare R2, MinIO en otra red) con restic."
+              }
+            ]
+          }
+        },
+        {
+          "id": "4.2.2",
+          "titulo": "rsync con --link-dest (snapshots incrementales)",
+          "tipo": "teoria",
+          "duracionMin": 15,
+          "contenido": {
+            "introduccion": "rsync solo copia diferencias. Con --link-dest, los archivos sin cambio se hardlinkean al backup anterior, ahorrando espacio masivo.",
+            "secciones": [
+              {
+                "titulo": "Patron canonico",
+                "texto": "TODAY=$(date +%F)\nYESTERDAY=$(date -d 'yesterday' +%F)\nrsync -aHAX --delete --link-dest=/backup/$YESTERDAY/ \\\n  /datos/ /backup/$TODAY/\n\nCada noche tienes una 'foto' completa, pero solo los archivos cambiados ocupan espacio nuevo. 30 backups diarios pueden ocupar 1.5x el tamano original."
+              }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-real",
+              "tarea": "EN TU ROCKY REAL: prueba el patron rsync --link-dest. Crea /datos con un par de archivos, lanza el backup hoy. Modifica un archivo, lanza el backup manana (simula con date). Verifica con 'du -sh /backup/*' y 'ls -li' que los archivos sin cambio comparten inode.",
+              "escenarioInicial": "ejercicio-4.2.2-01-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "ls -li muestra el inode. Mismo inode = hardlink = mismo bloque en disco."
+            }
+          ]
+        },
+        {
+          "id": "4.2.3",
+          "titulo": "restic: repo cifrado offsite",
+          "tipo": "teoria",
+          "duracionMin": 18,
+          "contenido": {
+            "introduccion": "restic es el estandar moderno: deduplicacion + cifrado + multi-backend (S3, B2, REST, SFTP, local).",
+            "secciones": [
+              {
+                "titulo": "Workflow basico",
+                "texto": "# Init repo (una sola vez)\nrestic -r s3:s3.amazonaws.com/mi-bucket init\n\n# Backup\nexport RESTIC_PASSWORD='clave-fuerte'\nrestic -r s3:s3.amazonaws.com/mi-bucket backup /datos --tag daily\n\n# Listar snapshots\nrestic -r s3:s3.amazonaws.com/mi-bucket snapshots\n\n# Restaurar\nrestic -r s3:s3.amazonaws.com/mi-bucket restore <id> --target /restore\n\n# Politica de retencion\nrestic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune"
+              }
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "id": "4.3",
+      "titulo": "Kubernetes ligero (k3s)",
+      "descripcion": "Cuando necesitas mas que docker compose. k3s = Kubernetes simple para un nodo o cluster pequeno.",
+      "duracionDias": 5,
+      "lecciones": [
+        {
+          "id": "4.3.1",
+          "titulo": "Por que k3s y no Kubernetes vanilla",
+          "tipo": "teoria",
+          "duracionMin": 12,
+          "contenido": {
+            "introduccion": "Kubernetes oficial es complejo. k3s (Rancher) es un binario unico que incluye control plane + worker + Traefik ingress + storage. Perfecto para edge y para aprender.",
+            "secciones": [
+              {
+                "titulo": "Cuando saltar de compose a k3s",
+                "texto": "- Necesitas auto-recovery mas robusto que restart policies de compose.\n- Multiples replicas con load balancing.\n- Rolling updates sin downtime.\n- Mas de un host (cluster).\n- Quieres practicar Kubernetes sin overhead.\n\nSi solo tienes un servicio simple, compose es mejor. k3s no es 'siempre superior'."
+              }
+            ]
+          }
+        },
+        {
+          "id": "4.3.2",
+          "titulo": "Instalar k3s en Rocky (real)",
+          "tipo": "teoria",
+          "duracionMin": 15,
+          "contenido": {
+            "introduccion": "Una linea para instalar.",
+            "secciones": [
+              {
+                "titulo": "Setup",
+                "texto": "curl -sfL https://get.k3s.io | sh -\n\n# Verificar\nsudo kubectl get nodes\n\n# Permitir kubectl sin sudo\nsudo cp /etc/rancher/k3s/k3s.yaml ~/.kube/config\nsudo chown $USER:$USER ~/.kube/config\nexport KUBECONFIG=~/.kube/config\n\nkubectl get pods -A     # Traefik, coredns, metrics-server ya corriendo"
+              }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-real",
+              "tarea": "EN TU ROCKY REAL: instala k3s y verifica que 'kubectl get nodes' muestra tu maquina como Ready. Lista todos los pods del sistema con 'kubectl get pods -A'.",
+              "escenarioInicial": "ejercicio-4.3.2-01-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "Si firewalld bloquea, abre los puertos de k3s: 6443/tcp (API), 10250/tcp (kubelet)."
+            }
+          ]
+        },
+        {
+          "id": "4.3.3",
+          "titulo": "Pods, Services, Deployments, Ingress",
+          "tipo": "teoria",
+          "duracionMin": 20,
+          "contenido": {
+            "introduccion": "Las primitivas core de Kubernetes. Si entiendes estas cuatro, entiendes el 80% del dia a dia.",
+            "secciones": [
+              {
+                "titulo": "Deployment + Service + Ingress (un app completa)",
+                "texto": "# nginx-deploy.yaml\napiVersion: apps/v1\nkind: Deployment\nmetadata: { name: web }\nspec:\n  replicas: 2\n  selector: { matchLabels: { app: web } }\n  template:\n    metadata: { labels: { app: web } }\n    spec:\n      containers:\n        - name: web\n          image: nginx:1.27\n          ports: [{ containerPort: 80 }]\n---\napiVersion: v1\nkind: Service\nmetadata: { name: web-svc }\nspec:\n  selector: { app: web }\n  ports: [{ port: 80, targetPort: 80 }]\n---\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata: { name: web-ing }\nspec:\n  rules:\n    - host: web.kolh.local\n      http:\n        paths:\n          - path: /\n            pathType: Prefix\n            backend: { service: { name: web-svc, port: { number: 80 } } }\n\nkubectl apply -f nginx-deploy.yaml\nkubectl get pods,svc,ingress"
+              }
+            ]
+          }
+        },
+        {
+          "id": "4.3.4",
+          "titulo": "Helm: charts (real)",
+          "tipo": "teoria",
+          "duracionMin": 15,
+          "contenido": {
+            "introduccion": "Helm es 'apt para Kubernetes': instala apps complejas con un comando.",
+            "secciones": [
+              {
+                "titulo": "Ejemplo: instalar prometheus",
+                "texto": "curl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3\nchmod 700 get_helm.sh && ./get_helm.sh\n\nhelm repo add prometheus-community https://prometheus-community.github.io/helm-charts\nhelm install monitoring prometheus-community/kube-prometheus-stack \\\n  --namespace monitoring --create-namespace"
+              }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-real",
+              "tarea": "EN TU ROCKY REAL: con k3s corriendo, instala Helm y luego el chart kube-prometheus-stack. Verifica con 'kubectl get pods -n monitoring'.",
+              "escenarioInicial": "ejercicio-4.3.4-01-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "Tarda en levantar (~5 min). Pacientemente con kubectl get pods -n monitoring -w."
+            }
+          ]
+        }
+      ]
+    },
+
+    {
+      "id": "4.4",
+      "titulo": "CI/CD para modelos",
+      "descripcion": "GitHub Actions, despliegue automatico, blue-green, versionado.",
+      "duracionDias": 3,
+      "lecciones": [
+        {
+          "id": "4.4.1",
+          "titulo": "GitHub Actions deploy via SSH",
+          "tipo": "teoria",
+          "duracionMin": 18,
+          "contenido": {
+            "introduccion": "El patron mas simple: GitHub Actions builda imagenes, las pushea a un registry, y luego un job SSH a tu Rocky para hacer 'docker compose pull && up -d'.",
+            "secciones": [
+              {
+                "titulo": "Workflow tipico .github/workflows/deploy.yml",
+                "texto": "name: Deploy\non:\n  push: { branches: [main] }\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: docker/setup-buildx-action@v3\n      - uses: docker/login-action@v3\n        with:\n          registry: ghcr.io\n          username: ${{ github.actor }}\n          password: ${{ secrets.GITHUB_TOKEN }}\n      - uses: docker/build-push-action@v5\n        with:\n          context: ./api\n          push: true\n          tags: ghcr.io/${{ github.repository_owner }}/kolh-api:${{ github.sha }}\n\n  deploy:\n    needs: build\n    runs-on: ubuntu-latest\n    steps:\n      - uses: appleboy/ssh-action@v1.0.0\n        with:\n          host: ${{ secrets.ROCKY_HOST }}\n          username: ${{ secrets.ROCKY_USER }}\n          key: ${{ secrets.ROCKY_SSH_KEY }}\n          script: |\n            cd /opt/stack\n            export IMAGE_TAG=${{ github.sha }}\n            docker compose pull && docker compose up -d"
+              }
+            ]
+          }
+        },
+        {
+          "id": "4.4.2",
+          "titulo": "Blue-green deployments",
+          "tipo": "teoria",
+          "duracionMin": 15,
+          "contenido": {
+            "introduccion": "Para evitar downtime al actualizar: corres dos copias del servicio (blue y green) detras de un proxy. El proxy enruta a una; durante un deploy, levantas la otra y haces el switch.",
+            "secciones": [
+              {
+                "titulo": "Implementacion simple con compose + nginx",
+                "texto": "Dos servicios en compose: api-blue y api-green. Solo uno expuesto a nginx upstream. Para deployar:\n\n  docker compose up -d api-green   # levanta nuevo\n  # esperar healthcheck\n  # cambiar nginx upstream a api-green (sed + reload)\n  docker compose stop api-blue     # baja viejo\n\nMas robusto: usar Traefik que detecta labels Docker y enruta solo a healthy."
+              }
+            ]
+          }
+        },
+        {
+          "id": "4.4.3",
+          "titulo": "Versionado de modelos",
+          "tipo": "teoria",
+          "duracionMin": 10,
+          "contenido": {
+            "introduccion": "Modelos son binarios grandes (8 GB+). git no los maneja bien. Opciones: git-lfs, DVC, o tags semanticos en tu pipeline + storage en S3.",
+            "secciones": [
+              {
+                "titulo": "Approach pragmatico para SEDAPAL",
+                "texto": "1. El modelo se descarga de Hugging Face (con su sha256 versionado).\n2. Tu app referencia 'meta-llama/Llama-3.1-8B-Instruct@<commit>' explicito.\n3. Roll back = cambiar el ref del commit, redeploy.\n\nDVC anade overhead. Para empezar, basta con tags y comprometerse a no cambiar referencias en produccion sin tag."
+              }
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "id": "4.5",
+      "titulo": "Observabilidad completa",
+      "descripcion": "Loki para logs, Tempo para traces, Alertmanager para notificaciones, SLOs.",
+      "duracionDias": 4,
+      "lecciones": [
+        {
+          "id": "4.5.1",
+          "titulo": "Loki + Promtail: logs centralizados",
+          "tipo": "teoria",
+          "duracionMin": 18,
+          "contenido": {
+            "introduccion": "Prometheus ya tienes (Nivel 3). Loki es 'Prometheus para logs': mismo esquema de labels, mismas queries (LogQL).",
+            "secciones": [
+              {
+                "titulo": "Stack basico",
+                "texto": "loki:    indexa y almacena logs (puede usar S3 para retencion).\npromtail: agente en cada host que tail-ea logs y los manda a loki.\n\nPara contenedores Docker, loki tambien tiene un docker-driver:\n  docker plugin install grafana/loki-docker-driver:latest --alias loki --grant-all-permissions\n  # En compose:\n  logging:\n    driver: loki\n    options:\n      loki-url: http://loki:3100/loki/api/v1/push\n\nGrafana se conecta a Loki como datasource y queries con LogQL: '{container=\"api\"} |= \"error\"'."
+              }
+            ]
+          }
+        },
+        {
+          "id": "4.5.2",
+          "titulo": "Alertmanager: alertas con escalado",
+          "tipo": "teoria",
+          "duracionMin": 15,
+          "contenido": {
+            "introduccion": "Prometheus dispara reglas; Alertmanager las enruta a destinos (Slack, email, PagerDuty) con grouping, silencing y escalado.",
+            "secciones": [
+              {
+                "titulo": "Regla tipica de alerta",
+                "texto": "groups:\n- name: gpu\n  rules:\n  - alert: GPUTooHot\n    expr: nvidia_gpu_temperature_celsius > 85\n    for: 5m\n    labels: { severity: warning }\n    annotations:\n      summary: 'GPU {{ $labels.gpu }} a {{ $value }}C'\n\n- name: api\n  rules:\n  - alert: APIHighErrorRate\n    expr: rate(http_requests_total{status=~\"5..\"}[5m]) > 0.05\n    for: 10m\n    labels: { severity: critical }"
+              }
+            ]
+          }
+        },
+        {
+          "id": "4.5.3",
+          "titulo": "SLOs y error budgets",
+          "tipo": "teoria",
+          "duracionMin": 12,
+          "contenido": {
+            "introduccion": "SLI = lo que mides (ej. % requests < 500ms). SLO = el objetivo (ej. 99.9%). Error budget = cuanto puedes fallar por mes (en 99.9%, ~43 min/mes).",
+            "secciones": [
+              {
+                "titulo": "Aplicado a tu IA",
+                "texto": "SLI = % de respuestas del LLM bajo 5s.\nSLO = 95% en una ventana de 30 dias.\nError budget = 5% (puedes tener hasta 1.5 dias de respuestas lentas en un mes).\n\nSi gastas el budget pronto, paras de hacer cambios riesgosos. Si te queda mucho, puedes experimentar."
+              }
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "id": "4.6",
+      "titulo": "Tuning de performance",
+      "descripcion": "sysctl, NUMA, hugepages, ulimits, systemd resource control.",
+      "duracionDias": 2,
+      "lecciones": [
+        {
+          "id": "4.6.1",
+          "titulo": "sysctl tuning para inferencia",
+          "tipo": "teoria",
+          "duracionMin": 15,
+          "contenido": {
+            "introduccion": "Defaults de Rocky son conservadores. Para servir IA con muchos clientes concurrentes hay que ajustar.",
+            "secciones": [
+              {
+                "titulo": "Cambios tipicos en /etc/sysctl.d/99-kolh.conf",
+                "texto": "# Reducir swap (mantener cosas en RAM)\nvm.swappiness = 10\n\n# Mas conexiones tcp\nnet.core.somaxconn = 65535\nnet.core.netdev_max_backlog = 5000\nnet.ipv4.tcp_max_syn_backlog = 8192\n\n# Reusar sockets TIME_WAIT\nnet.ipv4.tcp_tw_reuse = 1\n\n# File descriptors\nfs.file-max = 1048576\n\nAplicar: sudo sysctl --system"
+              }
+            ]
+          }
+        },
+        {
+          "id": "4.6.2",
+          "titulo": "ulimits y systemd resource control",
+          "tipo": "teoria",
+          "duracionMin": 12,
+          "contenido": {
+            "introduccion": "Limites por proceso. Defaults bajos pueden ser problema (ej. nofile=1024 mata cualquier servidor con muchas conexiones).",
+            "secciones": [
+              {
+                "titulo": "Por servicio systemd",
+                "texto": "En /etc/systemd/system/mi-app.service.d/limits.conf (drop-in):\n\n[Service]\nLimitNOFILE=1048576\nLimitNPROC=65535\nMemoryMax=8G\nCPUQuota=200%\n\nMejor que /etc/security/limits.conf porque solo aplica al servicio."
+              }
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "id": "4.7",
+      "titulo": "Proyecto Final del Nivel 4",
+      "descripcion": "Plataforma multi-modelo lista para presentar a Victor Guevara: 3+ modelos, JWT, rate limiting, metricas, logs, alertas, backups, SELinux enforcing, deploy automatizado.",
+      "duracionDias": 7,
+      "lecciones": [
+        {
+          "id": "4.7.1",
+          "titulo": "Plataforma multi-modelo de IA para SEDAPAL",
+          "tipo": "proyecto",
+          "duracionMin": 480,
+          "contenido": {
+            "introduccion": "Este es el proyecto que justifica todo el viaje. Es algo que SI puedes presentar como propuesta real a Victor Guevara en SEDAPAL ETIC.",
+            "objetivo": "Una plataforma con: 3+ modelos servidos (Ollama Llama 3.1 8B, vLLM Mistral 7B, Ollama nomic-embed-text), API gateway con autenticacion JWT y rate limiting, metricas Prometheus, logs Loki, alertas Alertmanager, backups diarios automatizados con restic, SELinux enforcing en todo el host, deploy via git push, runbook completo.",
+            "rutaProyecto": "../proyectos-finales/nivel4-plataforma-ia/",
+            "pasos": [
+              "1. Diseno: revisar arquitectura propuesta. Validar que cumple requisitos.",
+              "2. Stack base: copiar/adaptar el del Nivel 3, anadir 2do modelo en vLLM.",
+              "3. Auth: anadir oauth2-proxy o equivalente delante con JWT.",
+              "4. Rate limiting: en Caddy o LiteLLM (configurable).",
+              "5. Logs: anadir Loki + Promtail; reemplazar logs raw por agregados.",
+              "6. Alertas: definir 5 reglas (GPU temp, API errors, disk full, OOM, no inferencia en X tiempo). Notificar a un email de prueba.",
+              "7. Backups: cron diario via systemd timer ejecutando restic a un repo S3-compatible (puede ser MinIO en otra maquina).",
+              "8. Hardening: SELinux enforcing, fail2ban, SSH puerto cambiado, firewalld restrictivo.",
+              "9. CI/CD: GitHub Actions builda y pushea, deploy via SSH.",
+              "10. Runbook: documentacion estilo SRE: que hacer si X cae, como rotear secrets, como restaurar de backup."
+            ],
+            "checklistValidacion": [
+              "3+ modelos accesibles via la misma API gateway",
+              "JWT requerido para cada request a /api/*",
+              "Rate limit configurado (ej. 100 req/min por usuario)",
+              "Prometheus colecta metricas de TODOS los servicios",
+              "Loki recibe logs de TODOS los contenedores",
+              "5 reglas de alerta activas; al menos 1 disparada en prueba",
+              "Restic hace backup diario via systemd timer; restore de prueba exitoso",
+              "getenforce devuelve Enforcing",
+              "fail2ban tiene jails activos para SSH",
+              "SSH cambiado de puerto, root login deshabilitado",
+              "git push a main desencadena deploy completo en < 5 min",
+              "Runbook tiene al menos: rotacion secrets, restore backup, replay alerta, roll back deploy"
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-proyecto",
+              "tarea": "Sigue la guia completa en proyectos-finales/nivel4-plataforma-ia/README.md. Cuando todo el checklist este OK, marca completado. Esto es lo que demuestra que has terminado el camino.",
+              "escenarioInicial": "ejercicio-4.7.1-01-proyecto",
+              "validacion": { "tipo": "manual" },
+              "tip": "Es un proyecto multi-semana. No te preocupes si tarda; es proporcional al valor."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

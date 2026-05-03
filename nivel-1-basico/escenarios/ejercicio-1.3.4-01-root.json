@@ -1,0 +1,22 @@
+{
+  "id": "ejercicio-1.3.4-01-root",
+  "descripcion": "Modo root activado. Cambia el grupo de notas.txt a wheel.",
+  "shellSnapshot": {
+    "cwd": "/home/kolh",
+    "user": "kolh",
+    "hostname": "rocky-vm",
+    "isRoot": true,
+    "history": [],
+    "historyIndex": -1,
+    "exitCode": 0,
+    "env": {
+      "HOME": "/home/kolh",
+      "USER": "kolh",
+      "PATH": "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+      "SHELL": "/bin/bash",
+      "LANG": "en_US.UTF-8",
+      "TERM": "xterm-256color",
+      "PWD": "/home/kolh"
+    }
+  }
+}

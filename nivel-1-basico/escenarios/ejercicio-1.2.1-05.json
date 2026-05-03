@@ -1,0 +1,9 @@
+{
+  "id": "ejercicio-1.2.1-05",
+  "descripcion": "Existe /tmp/proyectos con contenido. Borralo todo recursivamente.",
+  "preExec": [
+    "mkdir -p /tmp/proyectos/web/static",
+    "touch /tmp/proyectos/web/index.html",
+    "touch /tmp/proyectos/web/static/style.css"
+  ]
+}

@@ -1,0 +1,4 @@
+{
+  "id": "ejercicio-1.4.1-04",
+  "descripcion": "Lectura de /etc/shadow (en simulador no enforce permisos)."
+}

@@ -1,0 +1,479 @@
+{
+  "nivel": 3,
+  "titulo": "GPU + IA Local - Servir modelos en tu propia maquina",
+  "subtitulo": "GPU passthrough, Ollama/vLLM, bases vectoriales, RAG completo, monitoring",
+  "duracionEstimadaSemanas": 4,
+  "modulos": [
+    {
+      "id": "3.1",
+      "titulo": "GPU passthrough en Rocky",
+      "descripcion": "VirtualBox passthrough, drivers NVIDIA, CUDA, nvidia-container-toolkit. La base sin la cual el resto del nivel no existe.",
+      "duracionDias": 4,
+      "lecciones": [
+        {
+          "id": "3.1.1",
+          "titulo": "Por que GPU local importa para IA",
+          "tipo": "teoria",
+          "duracionMin": 12,
+          "contenido": {
+            "introduccion": "Los modelos de lenguaje grandes (LLMs) son matrices gigantes. Cada inferencia es millones de multiplicaciones. CPU lo hace, pero a 1-5 tokens/segundo. GPU lo hace 50-500x mas rapido por su paralelismo masivo.",
+            "secciones": [
+              {
+                "titulo": "Razones para servir local",
+                "texto": "- Privacidad: tus datos no salen del LAN. Para SEDAPAL esto puede ser obligatorio (datos de clientes).\n- Latencia: sin viaje a la nube; util para chatbots interactivos.\n- Costo: una vez comprado el hardware, no hay token-por-uso.\n- Independencia: no dependes de OpenAI/Anthropic API uptime."
+              },
+              {
+                "titulo": "Lo que sacrificas",
+                "texto": "- Modelos mas pequenos: tu GPU consumer-grade probablemente corre 7B-13B parametros. GPT-4 es ~1.7T parametros.\n- Mantenimiento: actualizaciones, drivers, monitoring son tu trabajo.\n- Calidad: modelos abiertos buenos (Llama 3.1 8B, Mistral, Qwen) pero por debajo de GPT-4 en tareas complejas."
+              }
+            ],
+            "puntosClave": [
+              "Local = privacidad + latencia + costo predecible",
+              "Tu GPU consumer corre modelos 7B-13B comodamente",
+              "Mantenimiento es tu costo oculto (drivers, updates)",
+              "Open models llegan al 80-90% de GPT-4 en muchas tareas"
+            ]
+          }
+        },
+        {
+          "id": "3.1.2",
+          "titulo": "VirtualBox + GPU passthrough (real)",
+          "tipo": "teoria",
+          "duracionMin": 25,
+          "contenido": {
+            "introduccion": "VirtualBox NO soporta GPU passthrough nativo de manera robusta. Si quieres usar GPU NVIDIA en una VM, las opciones reales son: KVM/libvirt con vfio-pci, o salir de la VM y instalar Rocky en bare-metal o dual-boot.\n\nVer la guia detallada en docs/setup-gpu-nvidia.md.",
+            "secciones": [
+              {
+                "titulo": "Recomendacion practica",
+                "texto": "Para este nivel, la opcion mas simple es:\n\n1) Instalar Rocky 9 en dual-boot junto a Windows (no VM).\n2) O usar KVM si ya tienes experiencia con vfio.\n3) O conseguir un servidor con Rocky preinstalado y GPU.\n\nLa VM en VirtualBox queda como entorno de aprendizaje del Nivel 1 y 2; el Nivel 3 idealmente requiere bare-metal o KVM."
+              }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-real",
+              "tarea": "EN TU ROCKY REAL: sigue docs/setup-gpu-nvidia.md hasta verificar 'nvidia-smi' funcionando, mostrando tu GPU. Documenta cualquier desviacion.",
+              "escenarioInicial": "ejercicio-3.1.2-01-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "Si no tienes GPU en Rocky aun, este es el bloqueante del nivel."
+            }
+          ]
+        },
+        {
+          "id": "3.1.3",
+          "titulo": "Drivers NVIDIA y CUDA toolkit (real)",
+          "tipo": "teoria",
+          "duracionMin": 25,
+          "contenido": {
+            "introduccion": "Tres componentes que confunden al principio: el driver del kernel, el runtime CUDA, y los toolkits de desarrollo. Para servir IA solo necesitas driver + runtime.",
+            "secciones": [
+              {
+                "titulo": "Stack completo",
+                "texto": "1. NVIDIA driver: el modulo del kernel (nvidia.ko). Lo provee NVIDIA via su repo.\n2. CUDA runtime: librerias para que las apps hablen con la GPU.\n3. CUDA toolkit: compilador (nvcc), headers, samples. Solo si TU compilas codigo CUDA.\n4. cuDNN: optimizaciones para redes neuronales. Lo trae NVIDIA en su repo.\n\nPara correr Ollama o vLLM dockerizado, basta con (1) en el host y (2) dentro del contenedor (provisto por la imagen)."
+              },
+              {
+                "titulo": "Comandos clave",
+                "texto": "nvidia-smi              # estado del driver y GPU(s)\nnvidia-smi -l 1         # actualiza cada segundo\nnvidia-smi --query-gpu=name,utilization.gpu,memory.used,temperature.gpu --format=csv\nlsmod | grep nvidia     # confirma que el modulo esta cargado\n\nDeberias ver tu modelo (RTX 3060, etc), driver version, CUDA version (la del runtime que el driver soporta)."
+              }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-real",
+              "tarea": "EN TU ROCKY REAL: verifica con 'nvidia-smi' que ves tu GPU. Anota driver version y CUDA version. Si no hay output, el driver no esta cargado: revisa docs/setup-gpu-nvidia.md.",
+              "escenarioInicial": "ejercicio-3.1.3-01-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "Sin nvidia-smi funcional, NADA del resto del nivel funcionara."
+            }
+          ]
+        },
+        {
+          "id": "3.1.4",
+          "titulo": "nvidia-container-toolkit (real)",
+          "tipo": "teoria",
+          "duracionMin": 20,
+          "contenido": {
+            "introduccion": "Para que Docker use la GPU, necesitas el nvidia-container-toolkit. Es un runtime que monta los drivers del host dentro del contenedor cuando pides --gpus.",
+            "secciones": [
+              {
+                "titulo": "Instalacion",
+                "texto": "curl -s -L https://nvidia.github.io/libnvidia-container/stable/rpm/nvidia-container-toolkit.repo | \\\n  sudo tee /etc/yum.repos.d/nvidia-container-toolkit.repo\n\nsudo dnf install -y nvidia-container-toolkit\nsudo nvidia-ctk runtime configure --runtime=docker\nsudo systemctl restart docker"
+              },
+              {
+                "titulo": "Verificacion",
+                "texto": "docker run --rm --gpus all nvidia/cuda:12.4.1-base-ubi9 nvidia-smi\n\nSi ves tu GPU listada, listo. Errores comunes:\n- 'could not select device driver \"\" with capabilities: [[gpu]]' = toolkit no instalado o docker no reconfigurado.\n- 'Failed to initialize NVML' = driver host no carga (revisa con lsmod, dmesg)."
+              }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-real",
+              "tarea": "EN TU ROCKY REAL: instala nvidia-container-toolkit y corre 'docker run --rm --gpus all nvidia/cuda:12.4.1-base-ubi9 nvidia-smi'. Verifica que ves tu GPU desde el contenedor.",
+              "escenarioInicial": "ejercicio-3.1.4-01-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "Despues de nvidia-ctk runtime configure, OBLIGATORIO restart docker."
+            }
+          ]
+        }
+      ]
+    },
+
+    {
+      "id": "3.2",
+      "titulo": "Servir LLMs locales",
+      "descripcion": "Ollama (mas simple), vLLM (mas rapido), TGI. Comparativa y eleccion.",
+      "duracionDias": 5,
+      "lecciones": [
+        {
+          "id": "3.2.1",
+          "titulo": "Ollama: el camino mas corto",
+          "tipo": "teoria",
+          "duracionMin": 18,
+          "contenido": {
+            "introduccion": "Ollama es a LLMs lo que Docker fue a contenedores en 2014: simplicidad brutal. 'ollama pull llama3.1' y tienes un modelo corriendo. Internamente usa llama.cpp con cuantizacion GGUF.",
+            "secciones": [
+              {
+                "titulo": "Instalacion en Rocky",
+                "texto": "Como contenedor (recomendado por aislar):\n\n  docker run -d --gpus all \\\n    -v ollama:/root/.ollama \\\n    -p 11434:11434 \\\n    --name ollama \\\n    --restart unless-stopped \\\n    ollama/ollama\n\n  docker exec ollama ollama pull llama3.1:8b\n  docker exec ollama ollama list\n  docker exec -it ollama ollama run llama3.1:8b\n\nO nativo:\n  curl -fsSL https://ollama.com/install.sh | sh\n  systemctl enable --now ollama"
+              },
+              {
+                "titulo": "API HTTP",
+                "texto": "Ollama expone API REST en :11434.\n\n  curl http://localhost:11434/api/generate -d '{\n    \"model\": \"llama3.1:8b\",\n    \"prompt\": \"Hola, quien eres?\",\n    \"stream\": false\n  }'\n\nEl JSON de respuesta tiene 'response' con el texto. Tambien streaming (stream: true) si quieres tokens uno por uno."
+              }
+            ],
+            "puntosClave": [
+              "Ollama = la opcion mas simple, modelos GGUF cuantizados",
+              "API REST en puerto 11434",
+              "Compatible con la API de OpenAI via /v1/chat/completions",
+              "Cuantizaciones q4_0 (rapido) hasta q8_0 (mas calidad)"
+            ]
+          }
+        },
+        {
+          "id": "3.2.2",
+          "titulo": "vLLM: produccion de alto rendimiento",
+          "tipo": "teoria",
+          "duracionMin": 18,
+          "contenido": {
+            "introduccion": "Cuando necesitas miles de requests por minuto, Ollama te queda corto. vLLM optimiza con PagedAttention: maneja la KV-cache de forma eficiente y procesa batches en paralelo.",
+            "secciones": [
+              {
+                "titulo": "Cuando usar vLLM",
+                "texto": "- Servir un solo modelo a muchos clientes concurrentes.\n- Necesitas alta throughput (no solo low-latency).\n- Tienes GPUs potentes (A100, H100, RTX 4090). En consumer-grade, Ollama suele bastar.\n- Quieres compatibilidad OpenAI-API exacta para drop-in en sistemas existentes."
+              },
+              {
+                "titulo": "Levantar vLLM con Docker",
+                "texto": "docker run -d --gpus all \\\n  -v ~/.cache/huggingface:/root/.cache/huggingface \\\n  -p 8000:8000 \\\n  --name vllm \\\n  vllm/vllm-openai:latest \\\n  --model meta-llama/Llama-3.1-8B-Instruct \\\n  --dtype auto \\\n  --max-model-len 8192\n\nLa primera vez baja el modelo (~16 GB para Llama 3.1 8B FP16). API en :8000 con formato OpenAI."
+              }
+            ]
+          }
+        },
+        {
+          "id": "3.2.3",
+          "titulo": "Cuantizacion: GGUF, AWQ, GPTQ",
+          "tipo": "teoria",
+          "duracionMin": 12,
+          "contenido": {
+            "introduccion": "Un modelo de 8B en FP16 ocupa 16 GB de VRAM. Cuantizado a 4 bits, ~5 GB. La cuantizacion sacrifica algo de calidad por mucho menos VRAM y mas velocidad.",
+            "secciones": [
+              {
+                "titulo": "Formatos comunes",
+                "texto": "GGUF (Ollama/llama.cpp): el mas portable. Calculo en CPU+GPU. Cuantizaciones q4_0, q4_K_M, q5_K_M, q8_0.\nAWQ (vLLM, otros): activacion-aware. Mejor calidad a 4 bits que GGUF q4. Solo GPU.\nGPTQ: similar a AWQ. Bien soportado en vLLM.\n\nRegla: si dudas, q4_K_M con Ollama es el sweet spot calidad/velocidad/VRAM."
+              }
+            ]
+          }
+        },
+        {
+          "id": "3.2.4",
+          "titulo": "Practica Ollama (real)",
+          "tipo": "teoria",
+          "duracionMin": 25,
+          "contenido": {
+            "introduccion": "Levantar Ollama, descargar un modelo y servir.",
+            "secciones": []
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-real",
+              "tarea": "EN TU ROCKY REAL: levanta Ollama en Docker con GPU, descarga llama3.1:8b, y prueba con 'docker exec -it ollama ollama run llama3.1:8b' un par de prompts.",
+              "escenarioInicial": "ejercicio-3.2.4-01-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "El primer pull tarda. Verifica GPU usada con 'nvidia-smi' mientras genera tokens."
+            },
+            {
+              "id": "ej2-real",
+              "tarea": "EN TU ROCKY REAL: hazle al API HTTP un POST con curl como en la leccion. Confirma que response llega.",
+              "escenarioInicial": "ejercicio-3.2.4-02-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "curl -X POST http://localhost:11434/api/generate con stream:false."
+            }
+          ]
+        }
+      ]
+    },
+
+    {
+      "id": "3.3",
+      "titulo": "Bases vectoriales",
+      "descripcion": "pgvector (extension Postgres), Qdrant (standalone), Milvus (enterprise). Para que sirven y como elegir.",
+      "duracionDias": 3,
+      "lecciones": [
+        {
+          "id": "3.3.1",
+          "titulo": "Que es una base vectorial",
+          "tipo": "teoria",
+          "duracionMin": 15,
+          "contenido": {
+            "introduccion": "Las bases vectoriales almacenan vectores de alta dimension (768, 1024, 1536) y permiten busqueda por similitud (k-NN aproximado). Son el corazon de los sistemas RAG.",
+            "secciones": [
+              {
+                "titulo": "El flujo basico",
+                "texto": "1. Tomas tus documentos y los cortas en chunks (200-500 palabras).\n2. Cada chunk lo pasas por un modelo de embeddings (nomic-embed-text, bge-small) que devuelve un vector.\n3. Guardas el vector + el chunk en la base.\n4. Cuando viene una pregunta, embebes la pregunta y buscas los k chunks mas cercanos por similitud coseno.\n5. Pasas esos chunks al LLM como contexto."
+              },
+              {
+                "titulo": "Las tres opciones",
+                "texto": "pgvector:  extension de PostgreSQL. Si ya tienes Postgres, anades una columna vector(768) y listo. Practico para volumenes pequenos-medios (millones de vectores).\nQdrant:    standalone, facil deploy, API REST + gRPC. Mi favorita por simplicidad operacional.\nMilvus:    enterprise. Cluster, sharding, GPU acceleration. Justificable para 100M+ vectores."
+              }
+            ],
+            "puntosClave": [
+              "Vectores embeben semantica; busqueda por similitud > keyword",
+              "pgvector si ya tienes Postgres y volumen moderado",
+              "Qdrant standalone para simplicidad",
+              "Milvus para escala extrema (>100M vectores, multi-nodo)"
+            ]
+          }
+        },
+        {
+          "id": "3.3.2",
+          "titulo": "Qdrant: deploy y uso (real)",
+          "tipo": "teoria",
+          "duracionMin": 20,
+          "contenido": {
+            "introduccion": "Qdrant en Docker es trivial. Lo levantas y le hablas por API REST.",
+            "secciones": [
+              {
+                "titulo": "Levantarlo",
+                "texto": "docker run -d \\\n  -p 6333:6333 \\\n  -v qdrant-data:/qdrant/storage \\\n  --name qdrant \\\n  --restart unless-stopped \\\n  qdrant/qdrant\n\nUI en http://localhost:6333/dashboard"
+              },
+              {
+                "titulo": "Crear coleccion y subir vectores",
+                "texto": "# Crear coleccion\ncurl -X PUT http://localhost:6333/collections/docs \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"vectors\": {\"size\": 768, \"distance\": \"Cosine\"}}'\n\n# Insertar punto\ncurl -X PUT http://localhost:6333/collections/docs/points \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"points\":[{\"id\":1, \"vector\":[0.1,0.2,...], \"payload\":{\"text\":\"hola\"}}]}'\n\n# Buscar\ncurl -X POST http://localhost:6333/collections/docs/points/search \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"vector\":[0.1,0.2,...], \"limit\":3}'"
+              }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-real",
+              "tarea": "EN TU ROCKY REAL: levanta Qdrant, crea una coleccion 'test' con vectores de tamano 4 y distancia Cosine. Inserta 3 puntos y busca el mas similar a [1,0,0,0].",
+              "escenarioInicial": "ejercicio-3.3.2-01-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "Tamano 4 es solo para test rapido. En real seria 768 o 1024."
+            }
+          ]
+        },
+        {
+          "id": "3.3.3",
+          "titulo": "pgvector: extender Postgres",
+          "tipo": "teoria",
+          "duracionMin": 12,
+          "contenido": {
+            "introduccion": "Si ya tienes Postgres, pgvector es 'CREATE EXTENSION vector' y una columna nueva.",
+            "secciones": [
+              {
+                "titulo": "Setup",
+                "texto": "Imagen Docker que ya trae pgvector:\n  docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=secret \\\n    --name pgv pgvector/pgvector:pg16\n\nDentro:\n  CREATE EXTENSION IF NOT EXISTS vector;\n  CREATE TABLE docs (\n    id BIGSERIAL PRIMARY KEY,\n    chunk TEXT,\n    embedding vector(768)\n  );\n  CREATE INDEX ON docs USING hnsw (embedding vector_cosine_ops);\n\nBuscar:\n  SELECT chunk, embedding <=> '[0.1,0.2,...]' AS dist\n  FROM docs ORDER BY dist LIMIT 5;"
+              }
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "id": "3.4",
+      "titulo": "RAG completo",
+      "descripcion": "Arquitectura RAG end-to-end: ingesta, chunking, embeddings, retrieval, augmented generation. Open WebUI como frontend.",
+      "duracionDias": 4,
+      "lecciones": [
+        {
+          "id": "3.4.1",
+          "titulo": "Arquitectura RAG",
+          "tipo": "teoria",
+          "duracionMin": 18,
+          "contenido": {
+            "introduccion": "Retrieval-Augmented Generation: combinar busqueda en tu corpus con generacion de un LLM. Resuelve el problema de 'el LLM no sabe nada de mi empresa'.",
+            "secciones": [
+              {
+                "titulo": "Pipeline en 6 pasos",
+                "texto": "1. Ingesta: tomar PDFs, docs, wikis, codigo.\n2. Chunking: dividir en piezas de 200-500 palabras con solape de 50.\n3. Embedding: pasar cada chunk por un modelo (nomic-embed-text, bge-small) -> vector.\n4. Almacenar: vector + chunk + metadata (source, fecha) en base vectorial.\n5. Retrieval: para cada pregunta, embeber la pregunta y buscar top-k chunks.\n6. Generation: pasar pregunta + chunks al LLM con un prompt como 'Responde usando este contexto: {chunks}'."
+              },
+              {
+                "titulo": "Componentes en tu stack",
+                "texto": "Ollama       provee LLM y embeddings (un mismo servidor)\nQdrant       almacena los vectores\nLiteLLM      gateway/proxy compatible con OpenAI API (uniforme para clientes)\nOpen WebUI   frontend tipo ChatGPT con RAG built-in\nNginx        reverse proxy con HTTPS\n\nTodos en un compose.yaml. La pieza no trivial es el ingestor (script Python) que indexa tus PDFs."
+              }
+            ]
+          }
+        },
+        {
+          "id": "3.4.2",
+          "titulo": "Open WebUI + Ollama (real)",
+          "tipo": "teoria",
+          "duracionMin": 25,
+          "contenido": {
+            "introduccion": "Open WebUI es un frontend cliente que se conecta a Ollama. Tiene chat, gestion de modelos, RAG built-in (sube PDFs y ya estan indexados).",
+            "secciones": [
+              {
+                "titulo": "Compose tipico",
+                "texto": "services:\n  ollama:\n    image: ollama/ollama\n    deploy:\n      resources:\n        reservations:\n          devices:\n            - driver: nvidia\n              count: all\n              capabilities: [gpu]\n    volumes: [ollama:/root/.ollama]\n    ports: [\"11434:11434\"]\n\n  open-webui:\n    image: ghcr.io/open-webui/open-webui:main\n    ports: [\"3000:8080\"]\n    environment:\n      OLLAMA_BASE_URL: http://ollama:11434\n    volumes: [openwebui:/app/backend/data]\n    depends_on: [ollama]\n\nvolumes:\n  ollama:\n  openwebui:\n\nDespues abres http://localhost:3000, creas usuario admin, vas a Settings -> Models y descargas un modelo."
+              }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-real",
+              "tarea": "EN TU ROCKY REAL: levanta este compose, abre Open WebUI, descarga llama3.1:8b desde la UI y haz una conversacion de prueba.",
+              "escenarioInicial": "ejercicio-3.4.2-01-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "El primer chat tarda mientras se carga el modelo en VRAM."
+            },
+            {
+              "id": "ej2-real",
+              "tarea": "EN TU ROCKY REAL: en Open WebUI, sube un PDF (cualquiera) en la seccion Documents. Abre un chat nuevo y pregunta algo del PDF. Verifica que el LLM cita el documento.",
+              "escenarioInicial": "ejercicio-3.4.2-02-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "Open WebUI hace chunking + embedding automaticos."
+            }
+          ]
+        },
+        {
+          "id": "3.4.3",
+          "titulo": "LiteLLM como gateway",
+          "tipo": "teoria",
+          "duracionMin": 12,
+          "contenido": {
+            "introduccion": "LiteLLM expone una API compatible con OpenAI que internamente puede rutear a Ollama, vLLM, Anthropic, OpenAI, etc. Util para que tus clientes usen una sola API y tu cambies el backend.",
+            "secciones": [
+              {
+                "titulo": "Caso de uso",
+                "texto": "Imagina que en SEDAPAL tienes apps que usan la API de OpenAI. Quieres migrar a Ollama local sin cambiar las apps. Pones LiteLLM en medio, configuras 'gpt-4' -> 'ollama/llama3.1:70b' y las apps no notan."
+              }
+            ]
+          }
+        }
+      ]
+    },
+
+    {
+      "id": "3.5",
+      "titulo": "Reverse proxy + HTTPS",
+      "descripcion": "Nginx delante con HTTPS automatico (Caddy) o manual (certbot/Let's Encrypt).",
+      "duracionDias": 2,
+      "lecciones": [
+        {
+          "id": "3.5.1",
+          "titulo": "Caddy: HTTPS automatico",
+          "tipo": "teoria",
+          "duracionMin": 15,
+          "contenido": {
+            "introduccion": "Caddy es un reverse proxy moderno. HTTPS automatico via Let's Encrypt. Para LAN tambien tiene un 'tls internal' que genera certs autofirmados.",
+            "secciones": [
+              {
+                "titulo": "Caddyfile minimo",
+                "texto": "ai.kolh.local {\n    tls internal\n    reverse_proxy open-webui:8080\n}\n\nogllama.kolh.local {\n    tls internal\n    reverse_proxy ollama:11434\n}\n\nUna linea por dominio. Caddy genera certs solo. En tu /etc/hosts (o DNS local): 192.168.1.X ai.kolh.local."
+              }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-real",
+              "tarea": "EN TU ROCKY REAL: extiende el compose del 3.4 anadiendo Caddy delante. Configura ai.kolh.local en tu /etc/hosts apuntando a la IP de Rocky. Accede via HTTPS desde otra maquina de la LAN.",
+              "escenarioInicial": "ejercicio-3.5.1-01-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "Caddy genera root CA local. Tu navegador alertara; acepta el cert para LAN."
+            }
+          ]
+        }
+      ]
+    },
+
+    {
+      "id": "3.6",
+      "titulo": "Monitoring de inferencia",
+      "descripcion": "Prometheus + Grafana. Metricas de latencia, tokens/s, GPU usage.",
+      "duracionDias": 2,
+      "lecciones": [
+        {
+          "id": "3.6.1",
+          "titulo": "Prometheus + Grafana",
+          "tipo": "teoria",
+          "duracionMin": 18,
+          "contenido": {
+            "introduccion": "Sin metricas no tienes visibilidad. Para IA importan: latencia por request, tokens generados/segundo, GPU utilizacion, VRAM en uso, errores.",
+            "secciones": [
+              {
+                "titulo": "Stack tipico",
+                "texto": "services:\n  prometheus:\n    image: prom/prometheus\n    ports: [\"9090:9090\"]\n    volumes: [./prometheus.yml:/etc/prometheus/prometheus.yml:ro]\n\n  grafana:\n    image: grafana/grafana\n    ports: [\"3001:3000\"]\n    environment:\n      GF_SECURITY_ADMIN_PASSWORD: admin\n\n  nvidia-exporter:\n    image: utkuozdemir/nvidia_gpu_exporter\n    deploy:\n      resources:\n        reservations:\n          devices: [{driver: nvidia, count: all, capabilities: [gpu]}]\n    ports: [\"9835:9835\"]\n\nprometheus.yml apunta a nvidia-exporter:9835 y a vllm/ollama. Grafana importa dashboards predefinidos para NVIDIA y vLLM."
+              }
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-real",
+              "tarea": "EN TU ROCKY REAL: extiende tu compose con Prometheus + Grafana + nvidia-exporter. Importa el dashboard 'NVIDIA GPU' de grafana.com (id 14574). Observa metricas en vivo mientras lanzas inferencias en Ollama.",
+              "escenarioInicial": "ejercicio-3.6.1-01-manual",
+              "validacion": { "tipo": "manual" },
+              "tip": "El tablero NVIDIA muestra GPU%, mem usada, temperatura, power."
+            }
+          ]
+        }
+      ]
+    },
+
+    {
+      "id": "3.7",
+      "titulo": "Proyecto Final del Nivel 3",
+      "descripcion": "RAG completo accesible desde tu LAN: Ollama + Qdrant + LiteLLM + Open WebUI + Nginx HTTPS + Prometheus/Grafana.",
+      "duracionDias": 5,
+      "lecciones": [
+        {
+          "id": "3.7.1",
+          "titulo": "Chatbot RAG completo en Rocky",
+          "tipo": "proyecto",
+          "duracionMin": 240,
+          "contenido": {
+            "introduccion": "Junta todo el nivel: Ollama sirviendo un modelo + Qdrant con tus PDFs + LiteLLM como gateway + Open WebUI como frontend + Nginx con HTTPS + Prometheus/Grafana monitorizando.",
+            "objetivo": "Una URL https://ai.kolh.local accesible desde otra maquina de la LAN, donde puedas chatear con un LLM que conoce los PDFs que indexaste.",
+            "rutaProyecto": "../proyectos-finales/nivel3-rag-completo/",
+            "pasos": [
+              "1. Stack base con Ollama + Open WebUI funcionando (modulo 3.4).",
+              "2. Anadir Qdrant para vectores y un script de ingesta para tus PDFs.",
+              "3. Configurar LiteLLM como gateway delante de Ollama.",
+              "4. Anadir Caddy con tls internal para HTTPS automatico.",
+              "5. Anadir Prometheus + Grafana + nvidia-exporter.",
+              "6. Probar todo desde otra maquina LAN.",
+              "7. Documentar latencia y throughput observados."
+            ],
+            "checklistValidacion": [
+              "https://ai.kolh.local resuelve y muestra Open WebUI",
+              "Modelo cargado responde a un prompt simple",
+              "RAG funciona: pregunta sobre un PDF subido devuelve respuesta con cita",
+              "Grafana muestra GPU%, VRAM, tokens/s en vivo",
+              "Caddy genera cert valido para LAN (autofirmado)",
+              "Stack persiste tras 'docker compose down && up' (volumes)",
+              "Accesible desde otra maquina LAN sin tocar firewalld"
+            ]
+          },
+          "ejercicios": [
+            {
+              "id": "ej1-proyecto",
+              "tarea": "Sigue la guia completa en proyectos-finales/nivel3-rag-completo/README.md. Cuando todo el checklist este OK, marca completado.",
+              "escenarioInicial": "ejercicio-3.7.1-01-proyecto",
+              "validacion": { "tipo": "manual" },
+              "tip": "Este es el proyecto mas tangible: una IA local que SI sabe de tus documentos."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

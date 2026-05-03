@@ -1,0 +1,4 @@
+{
+  "id": "ejercicio-1.5.2-02",
+  "descripcion": "Lectura del load average via /proc/loadavg."
+}

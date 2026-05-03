@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KOLH Academy - Terminal Test (Fase 1b)</title>
+
+  <!-- xterm.js CSS desde CDN -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.min.css" />
+
+  <!-- Estilos KOLH -->
+  <link rel="stylesheet" href="styles.css" />
+
+  <style>
+    /* Ajuste especifico para que xterm rinda bien dentro del wrapper */
+    #terminal {
+      padding: 8px;
+      min-height: 480px;
+    }
+    #terminal .xterm-viewport { overflow-y: auto; }
+    .test-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--gap-md);
+      margin-top: var(--gap-md);
+    }
+    .test-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: var(--gap-md);
+    }
+    .test-card h3 {
+      font-size: 14px;
+      color: var(--accent-2);
+      margin-bottom: var(--gap-sm);
+      font-family: var(--font-mono);
+    }
+    .test-card ul {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 13px;
+      color: var(--text-dim);
+    }
+    .test-card li { margin-bottom: 4px; }
+    .test-card li code {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 1px 5px;
+      color: var(--accent-2);
+      font-size: 12px;
+    }
+    @media (max-width: 720px) {
+      .test-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="kolh-container">
+
+    <header class="kolh-header">
+      <div class="kolh-header__brand">
+        <span class="kolh-badge kolh-badge--yellow">FASE 1B</span>
+        <div>
+          <h1 class="kolh-header__title">Terminal Test - Validacion Fase 1b</h1>
+          <p class="kolh-header__subtitle">Filesystem virtual + xterm.js + parser. Sin comandos implementados todavia.</p>
+        </div>
+      </div>
+      <a href="../index.html" class="kolh-btn kolh-btn-secondary">Volver al portal</a>
+    </header>
+
+    <section>
+      <div class="kolh-warning">
+        <strong>Que validar en esta fase:</strong>
+        La terminal carga xterm.js, monta el FS virtual de Rocky 9 y acepta input.
+        Cualquier comando devuelve <code class="kolh-code-inline">command not found</code>
+        porque los comandos reales se implementan en Fase 1c. Lo que SI debe funcionar:
+        escribir texto, navegacion del cursor, historial y atajos basicos.
+      </div>
+
+      <div class="kolh-terminal-wrapper">
+        <div class="kolh-terminal-header">
+          <span>kolh@rocky-vm - Rocky Linux 9.3 (simulada)</span>
+          <span id="status">Inicializando...</span>
+        </div>
+        <div id="terminal"></div>
+      </div>
+
+      <div class="test-grid">
+        <div class="test-card">
+          <h3>Pruebas de input</h3>
+          <ul>
+            <li>Escribe cualquier texto: deberia aparecer caracter a caracter.</li>
+            <li>Pulsa <code>Enter</code>: deberia mostrar "command not found".</li>
+            <li>Pulsa <code>Backspace</code>: borra el ultimo caracter.</li>
+            <li>Pulsa <code>Delete</code>: borra el caracter bajo el cursor.</li>
+            <li>Pulsa <code>Tab</code>: silencioso (autocompletado vendra despues).</li>
+          </ul>
+        </div>
+
+        <div class="test-card">
+          <h3>Atajos de teclado</h3>
+          <ul>
+            <li><code>Flecha arriba/abajo</code>: navegar historial.</li>
+            <li><code>Flecha izquierda/derecha</code>: mover cursor en la linea.</li>
+            <li><code>Ctrl+A</code> / <code>Ctrl+E</code>: inicio / fin de linea.</li>
+            <li><code>Ctrl+U</code>: borrar de cursor a inicio.</li>
+            <li><code>Ctrl+L</code>: limpiar pantalla.</li>
+            <li><code>Ctrl+C</code>: cancelar linea actual.</li>
+          </ul>
+        </div>
+
+        <div class="test-card">
+          <h3>Pruebas del filesystem (DevTools)</h3>
+          <ul>
+            <li>Abre DevTools (F12) - Console.</li>
+            <li><code>kolhFs.exists('/etc/passwd')</code> - debe ser <code>true</code>.</li>
+            <li><code>kolhFs.read('/etc/os-release')</code> - debe mostrar Rocky 9.3.</li>
+            <li><code>kolhFs.list('/etc').length</code> - debe ser ~20.</li>
+            <li><code>kolhFs.resolvePath('../etc', '/home/kolh')</code> - debe dar <code>/home/etc</code>.</li>
+            <li><code>kolhFs.stat('/home/kolh').owner</code> - debe ser <code>'kolh'</code>.</li>
+          </ul>
+        </div>
+
+        <div class="test-card">
+          <h3>Pruebas del registry de comandos</h3>
+          <ul>
+            <li>En Console, registra un comando de prueba:</li>
+            <li><code>kolhTerm.register('hola', (a,f,s,fs,t) =&gt; { t.success('Hola ' + s.user); return 0; })</code></li>
+            <li>Luego en la terminal escribe <code>hola</code> y pulsa Enter.</li>
+            <li>Deberia mostrar <code>Hola kolh</code> en verde.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <footer class="kolh-footer">
+      Test page - Fase 1b &middot; KOLH Academy
+    </footer>
+
+  </div>
+
+  <!-- xterm.js core desde CDN (script global, no modulo) -->
+  <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.min.js"></script>
+
+  <!-- Bootstrap del test -->
+  <script type="module">
+    import { createFilesystem } from './filesystem.js';
+    import { createTerminal } from './terminal.js';
+
+    const statusEl = document.getElementById('status');
+
+    try {
+      // Inicializar FS virtual
+      const fs = createFilesystem();
+
+      // Inicializar terminal
+      const term = createTerminal({
+        container: document.getElementById('terminal'),
+        fs: fs,
+        hostname: 'rocky-vm',
+        user: 'kolh',
+        options: { rows: 24, cols: 100 }
+      });
+
+      term.start();
+
+      // Exponer para debugging desde DevTools
+      window.kolhFs = fs;
+      window.kolhTerm = term;
+
+      statusEl.textContent = 'Conectado';
+      statusEl.style.color = 'var(--green)';
+    } catch (err) {
+      console.error(err);
+      statusEl.textContent = 'Error: ' + err.message;
+      statusEl.style.color = 'var(--red)';
+      const t = document.getElementById('terminal');
+      t.style.padding = '20px';
+      t.style.color = '#f85149';
+      t.style.fontFamily = 'monospace';
+      t.textContent = 'No se pudo inicializar la terminal: ' + err.message;
+    }
+  </script>
+
+</body>
+</html>

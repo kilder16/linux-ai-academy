@@ -1,0 +1,4 @@
+{
+  "id": "ejercicio-1.2.3-03",
+  "descripcion": "Ultimas 3 lineas de /var/log/messages con tail."
+}

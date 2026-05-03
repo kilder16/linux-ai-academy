@@ -1,0 +1,1214 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KOLH Academy - Nivel 1: Linux Basico</title>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.min.css" />
+  <link rel="stylesheet" href="../shared/styles.css" />
+
+  <style>
+    .nivel-layout {
+      display: grid;
+      grid-template-columns: 280px minmax(0, 1fr);
+      gap: var(--gap-lg);
+      margin-top: var(--gap-md);
+    }
+    @media (max-width: 1024px) {
+      .nivel-layout { grid-template-columns: 1fr; }
+      .nivel-sidebar { max-height: 320px; overflow-y: auto; }
+    }
+
+    /* ----- Sidebar ----- */
+    .nivel-sidebar {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: var(--gap-md);
+      align-self: flex-start;
+      max-height: calc(100vh - 200px);
+      overflow-y: auto;
+      position: sticky;
+      top: var(--gap-md);
+    }
+    .sidebar-progress {
+      margin-bottom: var(--gap-md);
+      padding-bottom: var(--gap-md);
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-progress__label {
+      font-size: 11px;
+      color: var(--text-dim);
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 6px;
+    }
+    .sidebar-module { margin-bottom: var(--gap-md); }
+    .sidebar-module__title {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-dim);
+      margin-bottom: 6px;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .sidebar-module__title .badge-pct {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--accent-2);
+      letter-spacing: 0;
+    }
+    .sidebar-lesson {
+      display: flex;
+      align-items: center;
+      gap: var(--gap-sm);
+      padding: 6px 8px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      color: var(--text-dim);
+      font-size: 13px;
+      transition: background 0.15s, color 0.15s;
+    }
+    .sidebar-lesson:hover:not(.is-locked) {
+      background: var(--panel-2);
+      color: var(--text);
+    }
+    .sidebar-lesson::before {
+      content: '';
+      display: inline-block;
+      width: 9px; height: 9px;
+      border-radius: 50%;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .sidebar-lesson.is-completed { color: var(--green); }
+    .sidebar-lesson.is-completed::before { background: var(--green); border-color: var(--green); }
+    .sidebar-lesson.is-current {
+      background: var(--panel-2);
+      color: var(--accent-2);
+      border-left: 2px solid var(--accent);
+      padding-left: 6px;
+    }
+    .sidebar-lesson.is-current::before {
+      background: var(--accent);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(36, 150, 237, 0.2);
+    }
+    .sidebar-lesson.is-locked { opacity: 0.45; cursor: not-allowed; }
+    .sidebar-lesson.is-locked::before { background: transparent; border-style: dashed; }
+    .sidebar-lesson__type {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: var(--text-dim);
+      margin-left: auto;
+      opacity: 0.7;
+    }
+
+    /* ----- Content ----- */
+    .nivel-content {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: var(--gap-lg);
+      min-height: 600px;
+    }
+    .lesson-header {
+      padding-bottom: var(--gap-md);
+      border-bottom: 1px solid var(--border);
+      margin-bottom: var(--gap-lg);
+    }
+    .lesson-meta {
+      display: flex;
+      gap: var(--gap-sm);
+      align-items: center;
+      margin-bottom: var(--gap-sm);
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+    .lesson-meta .lesson-time { font-family: var(--font-mono); }
+    .lesson-header h2 { font-size: 22px; margin: 0; }
+
+    .lesson-section {
+      margin-bottom: var(--gap-lg);
+    }
+    .lesson-section h3 {
+      color: var(--accent-2);
+      font-size: 16px;
+      margin-bottom: var(--gap-sm);
+    }
+    .lesson-section p { color: var(--text); white-space: pre-wrap; }
+
+    .lesson-introduccion {
+      font-size: 15px;
+      color: var(--text);
+      white-space: pre-wrap;
+      margin-bottom: var(--gap-lg);
+    }
+
+    .lesson-comandos {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: var(--gap-md);
+      margin: var(--gap-md) 0;
+    }
+    .lesson-comandos__title {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent-2);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: var(--gap-sm);
+    }
+    .lesson-comandos table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .lesson-comandos td { padding: 4px 8px; vertical-align: top; }
+    .lesson-comandos td:first-child {
+      font-family: var(--font-mono);
+      color: var(--green);
+      white-space: nowrap;
+      width: 35%;
+    }
+    .lesson-comandos td:last-child { color: var(--text-dim); }
+
+    .lesson-puntos {
+      background: rgba(36, 150, 237, 0.05);
+      border-left: 3px solid var(--accent);
+      padding: var(--gap-md);
+      margin: var(--gap-md) 0;
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    }
+    .lesson-puntos__title {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent-2);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: var(--gap-sm);
+    }
+    .lesson-puntos ul { margin: 0; padding-left: 18px; }
+    .lesson-puntos li { margin-bottom: 4px; font-size: 14px; }
+
+    /* ----- Exercise area ----- */
+    .exercise-area {
+      margin-top: var(--gap-lg);
+      padding-top: var(--gap-lg);
+      border-top: 2px solid var(--border);
+    }
+    .exercise-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: var(--gap-md);
+    }
+    .exercise-counter {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .exercise-task {
+      background: rgba(63, 185, 80, 0.05);
+      border: 1px solid var(--green);
+      border-radius: var(--radius-sm);
+      padding: var(--gap-md);
+      margin-bottom: var(--gap-md);
+      font-size: 15px;
+    }
+    .exercise-task__title {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--green);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 6px;
+    }
+    .exercise-tip {
+      font-size: 13px;
+      color: var(--text-dim);
+      margin-top: var(--gap-sm);
+      padding-top: var(--gap-sm);
+      border-top: 1px dashed var(--border);
+    }
+    .exercise-tip strong { color: var(--accent-2); }
+
+    .exercise-result {
+      margin-top: var(--gap-md);
+      padding: var(--gap-md);
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      display: none;
+    }
+    .exercise-result.is-success {
+      background: rgba(63, 185, 80, 0.1);
+      border: 1px solid var(--green);
+      color: var(--green);
+      display: block;
+    }
+    .exercise-result.is-error {
+      background: rgba(248, 81, 73, 0.1);
+      border: 1px solid var(--red);
+      color: var(--red);
+      display: block;
+    }
+    .exercise-result ul { margin: 6px 0 0; padding-left: 18px; }
+    .exercise-result li { margin-bottom: 2px; }
+
+    .exercise-solution {
+      margin-top: var(--gap-md);
+    }
+    .exercise-solution summary {
+      cursor: pointer;
+      color: var(--text-dim);
+      font-size: 13px;
+      padding: 4px 0;
+    }
+    .exercise-solution summary:hover { color: var(--accent-2); }
+    .exercise-solution pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: var(--gap-sm);
+      font-size: 12px;
+      color: var(--green);
+      overflow-x: auto;
+      margin-top: 6px;
+    }
+
+    #terminal {
+      padding: 8px;
+      min-height: 320px;
+    }
+    #terminal .xterm-viewport { overflow-y: auto; }
+
+    /* ----- Quiz ----- */
+    .quiz-question {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: var(--gap-md);
+      margin-bottom: var(--gap-md);
+    }
+    .quiz-question__text { font-size: 15px; margin-bottom: var(--gap-sm); }
+    .quiz-option {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--gap-sm);
+      padding: 8px;
+      cursor: pointer;
+      border-radius: var(--radius-sm);
+      transition: background 0.15s;
+    }
+    .quiz-option:hover { background: var(--bg); }
+    .quiz-option input[type="radio"] {
+      margin-top: 3px;
+      accent-color: var(--accent);
+    }
+    .quiz-option__text { font-size: 14px; }
+    .quiz-explanation {
+      margin-top: var(--gap-sm);
+      padding: var(--gap-sm);
+      background: rgba(36, 150, 237, 0.06);
+      border-left: 3px solid var(--accent);
+      font-size: 13px;
+      color: var(--text-dim);
+      display: none;
+    }
+    .quiz-explanation.is-visible { display: block; }
+    .quiz-question.is-correct { border-color: var(--green); }
+    .quiz-question.is-wrong { border-color: var(--red); }
+
+    /* ----- Project ----- */
+    .project-pasos {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: var(--gap-md);
+      margin: var(--gap-md) 0;
+    }
+    .project-pasos h4 {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent-2);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: var(--gap-sm);
+    }
+    .project-pasos ol { margin: 0; padding-left: 22px; }
+    .project-pasos li { margin-bottom: 6px; font-size: 14px; }
+    .project-checklist {
+      background: rgba(63, 185, 80, 0.05);
+      border: 1px solid var(--green);
+      padding: var(--gap-md);
+      border-radius: var(--radius-sm);
+      margin-top: var(--gap-md);
+    }
+    .project-checklist h4 {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--green);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: var(--gap-sm);
+    }
+    .project-checklist ul { margin: 0; padding-left: 22px; }
+    .project-checklist li { margin-bottom: 4px; font-size: 13px; }
+
+    /* ----- Lesson nav ----- */
+    .lesson-nav {
+      display: flex;
+      gap: var(--gap-sm);
+      margin-top: var(--gap-lg);
+      padding-top: var(--gap-md);
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .lesson-nav__spacer { flex: 1; }
+
+    .advertencia-list {
+      background: rgba(210, 153, 34, 0.06);
+      border-left: 3px solid var(--yellow);
+      padding: var(--gap-md);
+      margin: var(--gap-md) 0;
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      font-size: 13px;
+    }
+    .advertencia-list ul { margin: 0; padding-left: 18px; }
+
+    .terminal-hint {
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-top: var(--gap-sm);
+      font-family: var(--font-mono);
+    }
+  </style>
+</head>
+<body>
+  <div class="kolh-container">
+
+    <header class="kolh-header">
+      <div class="kolh-header__brand">
+        <span class="kolh-badge kolh-badge--green">NIVEL 1</span>
+        <div>
+          <h1 class="kolh-header__title">Linux Basico - Sobreviviendo en Rocky</h1>
+          <p class="kolh-header__subtitle" id="level-stats">Cargando contenido...</p>
+        </div>
+      </div>
+      <div class="kolh-flex kolh-gap-md">
+        <a href="../index.html" class="kolh-btn kolh-btn-secondary">Portal</a>
+        <button id="reset-progress" class="kolh-btn kolh-btn-ghost" title="Borra todo el progreso del nivel">Reset progress</button>
+      </div>
+    </header>
+
+    <div class="nivel-layout">
+      <!-- Sidebar -->
+      <aside class="nivel-sidebar" id="sidebar">
+        <div class="sidebar-progress">
+          <div class="sidebar-progress__label">Progreso del Nivel 1</div>
+          <div class="kolh-progress">
+            <div class="kolh-progress__bar" id="level-progress-bar" style="width: 0%"></div>
+          </div>
+          <span class="kolh-progress__label" id="level-progress-label">0% completado</span>
+        </div>
+        <div id="modules-tree"><!-- Generated --></div>
+      </aside>
+
+      <!-- Content -->
+      <section class="nivel-content">
+        <div id="lesson-area"><p class="kolh-text-dim">Cargando lecciones...</p></div>
+      </section>
+    </div>
+
+    <footer class="kolh-footer">
+      <div style="display: flex; gap: var(--gap-sm); flex-wrap: wrap; align-items: center; padding-top: var(--gap-md); border-top: 1px solid var(--border);">
+        <button id="export-progress" class="kolh-btn kolh-btn-ghost">Exportar progreso</button>
+        <button id="import-progress" class="kolh-btn kolh-btn-ghost">Importar progreso</button>
+        <input id="import-progress-input" type="file" accept="application/json" style="display: none;" />
+        <span style="flex: 1;"></span>
+        <span>Construido con Claude Code &middot; KOLH 2026 &middot; SEDAPAL ETIC</span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.min.js"></script>
+  <script type="module">
+    import { createFilesystem } from '../shared/filesystem.js';
+    import { createTerminal, ANSI } from '../shared/terminal.js';
+    import { registerAllCommands } from '../shared/commands/index.js';
+    import * as Progress from '../shared/progress.js';
+    import { validate } from '../shared/validator.js';
+    import { loadCurrentLevelLessons, loadCurrentLevelScenario, applyScenario } from '../shared/content-loader.js';
+
+    /* ===== Estado global ===== */
+    const state = {
+      lessons: null,
+      flatLessons: [],            // lista plana en orden con {moduleId, lessonId, lesson}
+      currentModuleId: null,
+      currentLessonId: null,
+      currentExerciseIdx: 0,
+      currentExerciseSolved: false,
+      fs: null,
+      shell: null,
+      initialFsSnapshot: null,
+      initialShellSnap: null,
+      outputBuffer: '',
+      cmdsBeforeExercise: 0,
+      lessonStartTime: 0
+    };
+
+    /* ===== Init ===== */
+    init().catch(e => {
+      console.error(e);
+      document.getElementById('lesson-area').innerHTML = `<div class="kolh-error">Error al inicializar: ${e.message}</div>`;
+    });
+
+    async function init() {
+      // Cargar lecciones
+      state.lessons = await loadCurrentLevelLessons();
+      buildFlatLessons();
+
+      // Inicializar FS y shell
+      state.fs = createFilesystem();
+      state.initialFsSnapshot = state.fs.snapshot();
+
+      // El terminal se monta ahora pero el contenedor existira mas tarde cuando renderemos practica.
+      // Para evitar problemas, lo creamos cuando sea necesario.
+
+      renderSidebar();
+      const startId = pickStartingLessonId();
+      openLesson(startId);
+      updateHeaderStats();
+      attachGlobalShortcuts();
+
+      document.getElementById('reset-progress').addEventListener('click', () => {
+        if (confirm('Borrar TODO el progreso del Nivel 1? Esta accion no se puede deshacer.')) {
+          Progress.resetProgress();
+          renderSidebar();
+          openLesson(state.flatLessons[0].lessonId);
+          updateHeaderStats();
+        }
+      });
+
+      // Globals para debugging
+      window.kolhState = state;
+      window.kolhProgress = Progress;
+
+      // Export / Import progress (Fase 6)
+      setupExportImport();
+    }
+
+    function setupExportImport() {
+      const exportBtn = document.getElementById('export-progress');
+      const importBtn = document.getElementById('import-progress');
+      const importInput = document.getElementById('import-progress-input');
+      if (exportBtn) {
+        exportBtn.addEventListener('click', () => {
+          const text = Progress.exportToJSON();
+          const d = new Date();
+          const pad = (n) => String(n).padStart(2, '0');
+          const ts = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+          const blob = new Blob([text], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `kolh-academy-progreso-${ts}.json`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        });
+      }
+      if (importBtn && importInput) {
+        importBtn.addEventListener('click', () => importInput.click());
+        importInput.addEventListener('change', async () => {
+          const file = importInput.files[0];
+          if (!file) return;
+          try {
+            const text = await file.text();
+            const data = JSON.parse(text);
+            const summary = Progress.summarizeImport(data);
+            if (!summary.valid) { alert('Archivo no valido: ' + summary.error); return; }
+            if (confirm(`Importar progreso?\n\nLecciones completadas: ${summary.lessonsCompleted}\nAchievements: ${summary.achievements}\nTiempo total: ${summary.totalTime}s\nExportado: ${summary.exportedAt || 'desconocido'}\n\nEsto sobrescribe tu progreso actual.`)) {
+              Progress.importFromJSON(data);
+              location.reload();
+            }
+          } catch (e) {
+            alert('Error al importar: ' + e.message);
+          }
+          importInput.value = '';
+        });
+      }
+    }
+
+    function buildFlatLessons() {
+      state.flatLessons = [];
+      for (const mod of state.lessons.modulos) {
+        for (const lesson of mod.lecciones) {
+          state.flatLessons.push({ moduleId: mod.id, lessonId: lesson.id, lesson, module: mod });
+        }
+      }
+    }
+
+    function pickStartingLessonId() {
+      // Primera leccion no completada, o la primera de todas
+      for (const item of state.flatLessons) {
+        if (!isLessonCompleted(item.moduleId, item.lessonId)) return item.lessonId;
+      }
+      return state.flatLessons[0].lessonId;
+    }
+
+    function isLessonCompleted(moduleId, lessonId) {
+      const p = Progress.getProgress();
+      const mod = p.levels[1].modules[moduleId];
+      if (!mod || !mod.lessons) return false;
+      return Boolean(mod.lessons[lessonId] && mod.lessons[lessonId].completed);
+    }
+
+    function isLessonLocked(moduleId, lessonId) {
+      // Una leccion esta bloqueada si NO es la primera del modulo
+      // y la anterior no esta completada
+      const mod = state.lessons.modulos.find(m => m.id === moduleId);
+      const idx = mod.lecciones.findIndex(l => l.id === lessonId);
+      if (idx <= 0) return false;
+      const prev = mod.lecciones[idx - 1];
+      return !isLessonCompleted(moduleId, prev.id);
+    }
+
+    /* ===== Sidebar ===== */
+    function renderSidebar() {
+      const tree = document.getElementById('modules-tree');
+      tree.innerHTML = '';
+      for (const mod of state.lessons.modulos) {
+        const completedCount = mod.lecciones.filter(l => isLessonCompleted(mod.id, l.id)).length;
+        const total = mod.lecciones.length;
+        const pct = Math.round((completedCount / total) * 100);
+
+        const modEl = document.createElement('div');
+        modEl.className = 'sidebar-module';
+        modEl.innerHTML = `
+          <div class="sidebar-module__title">
+            <span>${mod.id} ${mod.titulo}</span>
+            <span class="badge-pct">${completedCount}/${total}</span>
+          </div>
+        `;
+        for (const lesson of mod.lecciones) {
+          const isCompleted = isLessonCompleted(mod.id, lesson.id);
+          const isLocked = isLessonLocked(mod.id, lesson.id);
+          const isCurrent = lesson.id === state.currentLessonId;
+          const lessonEl = document.createElement('div');
+          lessonEl.className = 'sidebar-lesson';
+          if (isCompleted) lessonEl.classList.add('is-completed');
+          if (isCurrent) lessonEl.classList.add('is-current');
+          if (isLocked) lessonEl.classList.add('is-locked');
+          lessonEl.innerHTML = `
+            <span>${lesson.titulo}</span>
+            <span class="sidebar-lesson__type">${lesson.tipo.toUpperCase().slice(0, 4)}</span>
+          `;
+          if (!isLocked) {
+            lessonEl.addEventListener('click', () => openLesson(lesson.id));
+          }
+          modEl.appendChild(lessonEl);
+        }
+        tree.appendChild(modEl);
+      }
+      updateLevelProgress();
+    }
+
+    function updateLevelProgress() {
+      const pct = Progress.getLevelProgress(1);
+      document.getElementById('level-progress-bar').style.width = pct + '%';
+      document.getElementById('level-progress-label').textContent = pct + '% completado';
+    }
+
+    function updateHeaderStats() {
+      const stats = Progress.getStats();
+      const lvl = stats.levels.find(l => l.level === 1);
+      document.getElementById('level-stats').textContent =
+        `${stats.totalTime} segundos invertidos - ${stats.achievements} logros - ${lvl.progress}% del Nivel 1`;
+    }
+
+    /* ===== Open lesson ===== */
+    function openLesson(lessonId) {
+      const item = state.flatLessons.find(i => i.lessonId === lessonId);
+      if (!item) return;
+      if (isLessonLocked(item.moduleId, item.lessonId)) return;
+
+      state.currentModuleId = item.moduleId;
+      state.currentLessonId = lessonId;
+      state.currentExerciseIdx = 0;
+      state.currentExerciseSolved = false;
+      state.lessonStartTime = Date.now();
+
+      Progress.markLessonStarted(1, item.moduleId, lessonId);
+      renderSidebar();
+      renderLesson(item.lesson);
+    }
+
+    /* ===== Render lesson ===== */
+    function renderLesson(lesson) {
+      const area = document.getElementById('lesson-area');
+      area.innerHTML = '';
+
+      // Header
+      const header = document.createElement('div');
+      header.className = 'lesson-header';
+      header.innerHTML = `
+        <div class="lesson-meta">
+          <span class="kolh-badge kolh-badge--accent">${lesson.tipo.toUpperCase()}</span>
+          <span class="lesson-time">${lesson.duracionMin} min</span>
+          <span class="kolh-text-dim">- Leccion ${lesson.id}</span>
+        </div>
+        <h2>${escapeHtml(lesson.titulo)}</h2>
+      `;
+      area.appendChild(header);
+
+      // Content
+      const body = document.createElement('div');
+      body.id = 'lesson-body';
+      area.appendChild(body);
+
+      if (lesson.tipo === 'teoria') {
+        renderTeoria(body, lesson);
+      } else if (lesson.tipo === 'practica') {
+        renderPractica(body, lesson);
+      } else if (lesson.tipo === 'quiz') {
+        renderQuiz(body, lesson);
+      } else if (lesson.tipo === 'proyecto') {
+        renderProyecto(body, lesson);
+      }
+
+      // Lesson nav
+      renderLessonNav(area, lesson);
+    }
+
+    function renderTeoria(area, lesson) {
+      const c = lesson.contenido || {};
+      if (c.introduccion) {
+        const intro = document.createElement('div');
+        intro.className = 'lesson-introduccion';
+        intro.textContent = c.introduccion;
+        area.appendChild(intro);
+      }
+      if (c.secciones) {
+        for (const sec of c.secciones) {
+          const s = document.createElement('div');
+          s.className = 'lesson-section';
+          s.innerHTML = `<h3>${escapeHtml(sec.titulo)}</h3><p>${escapeHtml(sec.texto)}</p>`;
+          area.appendChild(s);
+        }
+      }
+      if (c.comandos) renderComandos(area, c.comandos);
+      if (c.advertencias && c.advertencias.length) renderAdvertencias(area, c.advertencias);
+      if (c.puntosClave && c.puntosClave.length) renderPuntos(area, c.puntosClave);
+    }
+
+    function renderPractica(area, lesson) {
+      const c = lesson.contenido || {};
+      if (c.introduccion) {
+        const intro = document.createElement('div');
+        intro.className = 'lesson-introduccion';
+        intro.textContent = c.introduccion;
+        area.appendChild(intro);
+      }
+      if (c.secciones) {
+        for (const sec of c.secciones) {
+          const s = document.createElement('div');
+          s.className = 'lesson-section';
+          s.innerHTML = `<h3>${escapeHtml(sec.titulo)}</h3><p>${escapeHtml(sec.texto)}</p>`;
+          area.appendChild(s);
+        }
+      }
+      if (c.comandos) renderComandos(area, c.comandos);
+      if (c.advertencias && c.advertencias.length) renderAdvertencias(area, c.advertencias);
+
+      // Exercise area
+      if (lesson.ejercicios && lesson.ejercicios.length) {
+        const exArea = document.createElement('div');
+        exArea.className = 'exercise-area';
+        exArea.id = 'exercise-area';
+        area.appendChild(exArea);
+        renderExercise(exArea, lesson, lesson.ejercicios[0], 0);
+      }
+    }
+
+    function renderQuiz(area, lesson) {
+      const c = lesson.contenido || {};
+      if (c.intro) {
+        const intro = document.createElement('div');
+        intro.className = 'lesson-introduccion';
+        intro.textContent = c.intro;
+        area.appendChild(intro);
+      }
+      const form = document.createElement('form');
+      form.id = 'quiz-form';
+      for (const q of c.preguntas) {
+        const qEl = document.createElement('div');
+        qEl.className = 'quiz-question';
+        qEl.dataset.qid = q.id;
+        qEl.dataset.respuesta = q.respuesta;
+        qEl.innerHTML = `<div class="quiz-question__text">${escapeHtml(q.texto)}</div>`;
+        for (const opt of q.opciones) {
+          const optEl = document.createElement('label');
+          optEl.className = 'quiz-option';
+          optEl.innerHTML = `
+            <input type="radio" name="${q.id}" value="${opt.id}" />
+            <span class="quiz-option__text"><strong>${opt.id}.</strong> ${escapeHtml(opt.texto)}</span>
+          `;
+          qEl.appendChild(optEl);
+        }
+        const explain = document.createElement('div');
+        explain.className = 'quiz-explanation';
+        explain.textContent = q.explicacion || '';
+        qEl.appendChild(explain);
+        form.appendChild(qEl);
+      }
+      area.appendChild(form);
+    }
+
+    function renderProyecto(area, lesson) {
+      const c = lesson.contenido || {};
+      if (c.introduccion) {
+        const intro = document.createElement('div');
+        intro.className = 'lesson-introduccion';
+        intro.textContent = c.introduccion;
+        area.appendChild(intro);
+      }
+      if (c.objetivo) {
+        const obj = document.createElement('div');
+        obj.className = 'lesson-section';
+        obj.innerHTML = `<h3>Objetivo</h3><p>${escapeHtml(c.objetivo)}</p>`;
+        area.appendChild(obj);
+      }
+      if (c.rutaProyecto) {
+        const link = document.createElement('div');
+        link.innerHTML = `<a class="kolh-btn kolh-btn-primary" href="${c.rutaProyecto}README.md" target="_blank">Abrir README del proyecto</a>`;
+        area.appendChild(link);
+      }
+      if (c.pasos) {
+        const pasos = document.createElement('div');
+        pasos.className = 'project-pasos';
+        pasos.innerHTML = `<h4>Pasos</h4><ol>${c.pasos.map(p => `<li>${escapeHtml(p)}</li>`).join('')}</ol>`;
+        area.appendChild(pasos);
+      }
+      if (c.checklistValidacion) {
+        const checklist = document.createElement('div');
+        checklist.className = 'project-checklist';
+        checklist.innerHTML = `<h4>Checklist de validacion</h4><ul>${c.checklistValidacion.map(p => `<li>${escapeHtml(p)}</li>`).join('')}</ul>`;
+        area.appendChild(checklist);
+      }
+      // Hay un solo "ejercicio" tipo manual para marcar completado
+      if (lesson.ejercicios && lesson.ejercicios.length) {
+        const exArea = document.createElement('div');
+        exArea.className = 'exercise-area';
+        exArea.id = 'exercise-area';
+        area.appendChild(exArea);
+        renderManualExercise(exArea, lesson, lesson.ejercicios[0]);
+      }
+    }
+
+    function renderComandos(area, comandos) {
+      const cont = document.createElement('div');
+      cont.className = 'lesson-comandos';
+      cont.innerHTML = `<div class="lesson-comandos__title">Comandos</div>`;
+      const tbl = document.createElement('table');
+      for (const c of comandos) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${escapeHtml(c.cmd)}</td><td>${escapeHtml(c.desc)}</td>`;
+        tbl.appendChild(tr);
+      }
+      cont.appendChild(tbl);
+      area.appendChild(cont);
+    }
+
+    function renderPuntos(area, puntos) {
+      const cont = document.createElement('div');
+      cont.className = 'lesson-puntos';
+      cont.innerHTML = `<div class="lesson-puntos__title">Puntos clave</div><ul>${puntos.map(p => `<li>${escapeHtml(p)}</li>`).join('')}</ul>`;
+      area.appendChild(cont);
+    }
+
+    function renderAdvertencias(area, advertencias) {
+      const cont = document.createElement('div');
+      cont.className = 'advertencia-list';
+      cont.innerHTML = `<strong style="color: var(--yellow); font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 1px;">Atencion</strong><ul>${advertencias.map(a => `<li>${escapeHtml(a)}</li>`).join('')}</ul>`;
+      area.appendChild(cont);
+    }
+
+    /* ===== Exercise rendering ===== */
+    function renderExercise(area, lesson, exercise, idx) {
+      area.innerHTML = '';
+      const total = lesson.ejercicios.length;
+      state.currentExerciseIdx = idx;
+      state.currentExerciseSolved = false;
+
+      const isManual = exercise.validacion && exercise.validacion.tipo === 'manual';
+
+      // Header
+      const header = document.createElement('div');
+      header.className = 'exercise-header';
+      header.innerHTML = `<h3>Ejercicio</h3><span class="exercise-counter">${idx + 1} / ${total}</span>`;
+      area.appendChild(header);
+
+      // Task
+      const task = document.createElement('div');
+      task.className = 'exercise-task';
+      task.innerHTML = `
+        <div class="exercise-task__title">Tarea</div>
+        <div>${escapeHtml(exercise.tarea)}</div>
+        ${exercise.tip ? `<div class="exercise-tip"><strong>Tip:</strong> ${escapeHtml(exercise.tip)}</div>` : ''}
+      `;
+      area.appendChild(task);
+
+      if (isManual) {
+        renderManualExercise(area, lesson, exercise);
+        return;
+      }
+
+      // Terminal
+      const termWrapper = document.createElement('div');
+      termWrapper.className = 'kolh-terminal-wrapper';
+      termWrapper.innerHTML = `
+        <div class="kolh-terminal-header">
+          <span>kolh@rocky-vm - Terminal del ejercicio</span>
+          <span id="ex-status">Listo</span>
+        </div>
+        <div id="terminal"></div>
+      `;
+      area.appendChild(termWrapper);
+
+      const hint = document.createElement('div');
+      hint.className = 'terminal-hint';
+      hint.textContent = 'Atajo: Ctrl+Enter para verificar';
+      area.appendChild(hint);
+
+      // Result
+      const result = document.createElement('div');
+      result.className = 'exercise-result';
+      result.id = 'ex-result';
+      area.appendChild(result);
+
+      // Buttons
+      const btnRow = document.createElement('div');
+      btnRow.className = 'lesson-nav';
+      btnRow.style.borderTop = 'none';
+      btnRow.style.paddingTop = '0';
+      btnRow.innerHTML = `
+        <button id="reset-exercise" class="kolh-btn kolh-btn-ghost">Resetear ejercicio</button>
+        <button id="show-solution-btn" class="kolh-btn kolh-btn-ghost">Ver solucion</button>
+        <span class="lesson-nav__spacer"></span>
+        <button id="verify-btn" class="kolh-btn kolh-btn-primary">Verificar</button>
+      `;
+      area.appendChild(btnRow);
+
+      // Solution detail
+      if (exercise.solucion) {
+        const sol = document.createElement('details');
+        sol.className = 'exercise-solution';
+        sol.id = 'solution-detail';
+        sol.innerHTML = `<summary>Mostrar solucion</summary><pre>${escapeHtml(exercise.solucion)}</pre>`;
+        area.appendChild(sol);
+      }
+
+      // Inicializar terminal y aplicar escenario
+      ensureTerminal();
+      applyExerciseScenario(exercise);
+
+      // Usamos onclick (no addEventListener) para que verifyExercise pueda
+      // reasignarlo limpiamente en su flujo de exito.
+      document.getElementById('verify-btn').onclick = () => verifyExercise(lesson, exercise);
+      document.getElementById('reset-exercise').onclick = () => {
+        applyExerciseScenario(exercise);
+        clearResult();
+      };
+      document.getElementById('show-solution-btn').onclick = () => {
+        const sol = document.getElementById('solution-detail');
+        if (sol) sol.open = true;
+      };
+    }
+
+    function renderManualExercise(area, lesson, exercise) {
+      // Buttons
+      const btnRow = document.createElement('div');
+      btnRow.className = 'lesson-nav';
+      btnRow.style.borderTop = 'none';
+      btnRow.style.paddingTop = '0';
+      btnRow.innerHTML = `
+        <span class="kolh-text-dim" style="font-size: 13px;">Cuando hayas hecho la practica en tu Rocky real, marca como completado.</span>
+        <span class="lesson-nav__spacer"></span>
+        <button id="manual-complete-btn" class="kolh-btn kolh-btn-primary">Marcar completado</button>
+      `;
+      area.appendChild(btnRow);
+
+      const result = document.createElement('div');
+      result.className = 'exercise-result';
+      result.id = 'ex-result';
+      area.appendChild(result);
+
+      document.getElementById('manual-complete-btn').addEventListener('click', () => {
+        showResult(true, ['Ejercicio marcado como completado.']);
+        state.currentExerciseSolved = true;
+        advanceExerciseOrLesson(lesson);
+      });
+    }
+
+    function ensureTerminal() {
+      const container = document.getElementById('terminal');
+      if (!container) return;
+      // Reusar shell si ya existe pero remontar el DOM
+      if (state.shell) {
+        try { state.shell.destroy(); } catch (e) { /* noop */ }
+        state.shell = null;
+      }
+      state.shell = createTerminal({
+        container,
+        fs: state.fs,
+        hostname: 'rocky-vm',
+        user: 'kolh',
+        options: { rows: 16, cols: 100 }
+      });
+      registerAllCommands(state.shell);
+      state.shell.start();
+
+      // Capturar output
+      state.outputBuffer = '';
+      const origWrite = state.shell.term.write.bind(state.shell.term);
+      state.shell.term.write = (s) => {
+        state.outputBuffer += s;
+        return origWrite(s);
+      };
+    }
+
+    async function applyExerciseScenario(exercise) {
+      // Reset FS y shell a defaults
+      state.fs.restore(state.initialFsSnapshot);
+      if (state.shell) {
+        state.shell.shellState.cwd = '/home/kolh';
+        state.shell.shellState.env.PWD = '/home/kolh';
+        state.shell.shellState.isRoot = false;
+        state.shell.shellState.history = [];
+      }
+
+      // Cargar y aplicar escenario si existe
+      let scenario = null;
+      if (exercise.escenarioInicial) {
+        try {
+          scenario = await loadCurrentLevelScenario(exercise.escenarioInicial);
+          if (scenario.fsSnapshot) state.fs.restore(scenario.fsSnapshot);
+          if (scenario.shellSnapshot && state.shell) {
+            Object.assign(state.shell.shellState, scenario.shellSnapshot);
+          }
+        } catch (e) {
+          // Si no existe el archivo, continuamos con default (es esperado para escenarios "default")
+        }
+      }
+
+      // Mensaje en terminal
+      if (state.shell) {
+        const desc = scenario && scenario.descripcion ? scenario.descripcion : 'estado inicial';
+        state.shell.term.write(`\r\n\x1b[2m[Escenario: ${desc}]\x1b[0m\r\n`);
+      }
+
+      // Ejecutar comandos preExec si los hay (para crear archivos previos al ejercicio)
+      if (scenario && Array.isArray(scenario.preExec) && state.shell) {
+        for (const cmd of scenario.preExec) {
+          state.shell.exec(cmd);
+        }
+      }
+
+      // Reset captures DESPUES de preExec, para que solo los comandos del usuario cuenten
+      state.outputBuffer = '';
+      state.cmdsBeforeExercise = state.shell ? state.shell.shellState.history.length : 0;
+
+      // Reescribir prompt limpio para el usuario
+      if (state.shell) {
+        state.shell.term.write('\r\n');
+        state.shell._writePrompt && state.shell._writePrompt();
+      }
+    }
+
+    function verifyExercise(lesson, exercise) {
+      const newCmds = state.shell.shellState.history.slice(state.cmdsBeforeExercise);
+      const cleanOutput = state.outputBuffer.replace(/\x1b\[[0-9;]*m/g, '');
+      const ctx = {
+        fs: state.fs,
+        shell: state.shell.shellState,
+        lastOutput: cleanOutput,
+        executedCommands: newCmds
+      };
+      const result = validate(exercise, ctx);
+      showResult(result.ok, result.errors.length ? result.errors : ['Ejercicio correcto.']);
+      state.currentExerciseSolved = result.ok;
+      if (result.ok) {
+        const verifyBtn = document.getElementById('verify-btn');
+        if (verifyBtn) {
+          verifyBtn.textContent = state.currentExerciseIdx < lesson.ejercicios.length - 1 ? 'Siguiente ejercicio' : 'Completar leccion';
+          verifyBtn.onclick = () => advanceExerciseOrLesson(lesson);
+        }
+      }
+    }
+
+    function advanceExerciseOrLesson(lesson) {
+      const total = lesson.ejercicios ? lesson.ejercicios.length : 0;
+      if (state.currentExerciseIdx < total - 1) {
+        // Siguiente ejercicio
+        const exArea = document.getElementById('exercise-area');
+        renderExercise(exArea, lesson, lesson.ejercicios[state.currentExerciseIdx + 1], state.currentExerciseIdx + 1);
+      } else {
+        // Lección completa
+        completeCurrentLesson();
+      }
+    }
+
+    function completeCurrentLesson() {
+      const elapsed = Math.round((Date.now() - state.lessonStartTime) / 1000);
+      Progress.markLessonComplete(1, state.currentModuleId, state.currentLessonId, { time: elapsed });
+      renderSidebar();
+      updateHeaderStats();
+
+      // Avanzar a la siguiente leccion automaticamente
+      const idx = state.flatLessons.findIndex(i => i.lessonId === state.currentLessonId);
+      const next = state.flatLessons[idx + 1];
+      if (next && !isLessonLocked(next.moduleId, next.lessonId)) {
+        setTimeout(() => openLesson(next.lessonId), 800);
+      } else {
+        showResult(true, ['Leccion completa! Ya puedes avanzar al siguiente modulo manualmente desde el sidebar, o continuar con el proyecto final si llegaste al fin del nivel.']);
+      }
+    }
+
+    function showResult(ok, messages) {
+      const el = document.getElementById('ex-result');
+      if (!el) return;
+      el.className = 'exercise-result ' + (ok ? 'is-success' : 'is-error');
+      const title = ok ? 'OK' : 'Aun no';
+      el.innerHTML = `<strong>${title}:</strong>${messages.length > 1 ? '<ul>' + messages.map(m => `<li>${escapeHtml(m)}</li>`).join('') + '</ul>' : ' ' + escapeHtml(messages[0])}`;
+    }
+
+    function clearResult() {
+      const el = document.getElementById('ex-result');
+      if (el) { el.className = 'exercise-result'; el.innerHTML = ''; }
+      // Restaurar boton verify
+      const verifyBtn = document.getElementById('verify-btn');
+      if (verifyBtn) {
+        verifyBtn.textContent = 'Verificar';
+        // Re-attach original handler
+        const item = state.flatLessons.find(i => i.lessonId === state.currentLessonId);
+        const exercise = item.lesson.ejercicios[state.currentExerciseIdx];
+        verifyBtn.onclick = () => verifyExercise(item.lesson, exercise);
+      }
+    }
+
+    /* ===== Lesson nav ===== */
+    function renderLessonNav(area, lesson) {
+      const nav = document.createElement('div');
+      nav.className = 'lesson-nav';
+
+      const idx = state.flatLessons.findIndex(i => i.lessonId === lesson.id);
+      const prev = state.flatLessons[idx - 1];
+      const next = state.flatLessons[idx + 1];
+
+      const prevBtn = document.createElement('button');
+      prevBtn.className = 'kolh-btn kolh-btn-secondary';
+      prevBtn.textContent = '< Anterior';
+      prevBtn.disabled = !prev;
+      if (prev) prevBtn.addEventListener('click', () => openLesson(prev.lessonId));
+
+      const nextBtn = document.createElement('button');
+      nextBtn.className = 'kolh-btn kolh-btn-secondary';
+      nextBtn.textContent = 'Siguiente >';
+      nextBtn.disabled = !next || (next && isLessonLocked(next.moduleId, next.lessonId));
+      if (next && !nextBtn.disabled) nextBtn.addEventListener('click', () => openLesson(next.lessonId));
+
+      const spacer = document.createElement('span');
+      spacer.className = 'lesson-nav__spacer';
+
+      nav.appendChild(prevBtn);
+      nav.appendChild(spacer);
+
+      if (lesson.tipo === 'teoria') {
+        const readBtn = document.createElement('button');
+        readBtn.className = 'kolh-btn kolh-btn-primary';
+        readBtn.textContent = isLessonCompleted(state.currentModuleId, lesson.id) ? 'Marcada como leida' : 'Marcar como leida';
+        readBtn.addEventListener('click', () => completeCurrentLesson());
+        nav.appendChild(readBtn);
+      } else if (lesson.tipo === 'quiz') {
+        const submitBtn = document.createElement('button');
+        submitBtn.className = 'kolh-btn kolh-btn-primary';
+        submitBtn.textContent = 'Calificar quiz';
+        submitBtn.addEventListener('click', () => submitQuiz(lesson));
+        nav.appendChild(submitBtn);
+      }
+
+      nav.appendChild(nextBtn);
+      area.appendChild(nav);
+    }
+
+    function submitQuiz(lesson) {
+      const form = document.getElementById('quiz-form');
+      if (!form) return;
+      const answers = {};
+      const expected = {};
+      for (const q of lesson.contenido.preguntas) {
+        expected[q.id] = q.respuesta;
+        const sel = form.querySelector(`input[name="${q.id}"]:checked`);
+        answers[q.id] = sel ? sel.value : null;
+      }
+      const result = validate({ validacion: { tipo: 'quiz', esperado: expected } }, { quizAnswers: answers });
+
+      // Visualizar correctas/incorrectas
+      for (const q of lesson.contenido.preguntas) {
+        const qEl = form.querySelector(`.quiz-question[data-qid="${q.id}"]`);
+        if (!qEl) continue;
+        qEl.classList.remove('is-correct', 'is-wrong');
+        if (answers[q.id] === q.respuesta) qEl.classList.add('is-correct');
+        else qEl.classList.add('is-wrong');
+        const explain = qEl.querySelector('.quiz-explanation');
+        if (explain) explain.classList.add('is-visible');
+      }
+
+      if (result.ok) {
+        completeCurrentLesson();
+      } else {
+        // Mostrar mensaje arriba
+        let banner = document.getElementById('quiz-banner');
+        if (!banner) {
+          banner = document.createElement('div');
+          banner.id = 'quiz-banner';
+          banner.className = 'kolh-error';
+          form.parentNode.insertBefore(banner, form);
+        }
+        banner.textContent = `Respuestas incorrectas: ${result.errors.length}. Revisa las marcadas en rojo y vuelve a intentar.`;
+      }
+    }
+
+    /* ===== Shortcuts ===== */
+    function attachGlobalShortcuts() {
+      document.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+          e.preventDefault();
+          const verifyBtn = document.getElementById('verify-btn');
+          if (verifyBtn && !verifyBtn.disabled) verifyBtn.click();
+        }
+      });
+    }
+
+    /* ===== Helpers ===== */
+    function escapeHtml(str) {
+      if (str == null) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+  </script>
+</body>
+</html>

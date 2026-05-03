@@ -1,0 +1,7 @@
+{
+  "id": "ejercicio-1.2.2-04",
+  "descripcion": "Existe /tmp/rocky-version.txt; muevelo a documentos.",
+  "preExec": [
+    "cp /etc/os-release /tmp/rocky-version.txt"
+  ]
+}

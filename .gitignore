@@ -1,0 +1,58 @@
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editores
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+package-lock.json
+
+# Python
+__pycache__/
+*.pyc
+
+# Builds y temporales
+dist/
+build/
+*.log
+*.tmp
+.cache/
+
+# Local / secrets
+.env
+.env.local
+*.local
+*.pem
+*.key
+*.crt
+
+# Snapshots / dumps
+*.snapshot
+*.dump
+*.sql.gz
+
+# Scripts de uso unico (los _generate.js de cada nivel SI se commitean por
+# trazabilidad, pero ignoramos versiones experimentales)
+*.scratch.*
+_tmp_*
+
+# Backups locales del progreso (los export JSON los maneja el usuario)
+kolh-academy-progreso-*.json
+
+# IDE-specific
+*.iml
+.project
+.classpath
+
+# Claude Code y otras herramientas (no se debe versionar)
+.claude/

@@ -1,0 +1,609 @@
+/* ==========================================================================
+   KOLH ACADEMY - Estilos globales
+   Paleta dark-tech, tipografia system + monospace, componentes reutilizables.
+   ========================================================================== */
+
+/* ----- Variables (tokens KOLH) ------------------------------------------- */
+:root {
+  --bg: #0d1117;
+  --panel: #161b22;
+  --panel-2: #1c2128;
+  --border: #30363d;
+  --text: #c9d1d9;
+  --text-dim: #8b949e;
+  --accent: #2496ed;          /* Docker blue, branding principal */
+  --accent-2: #58a6ff;
+  --green: #3fb950;
+  --yellow: #d29922;
+  --red: #f85149;
+  --purple: #bc8cff;          /* IA / NVIDIA */
+  --code-bg: #0d1117;
+  --terminal-bg: #000000;
+  --terminal-text: #00ff41;   /* Verde Matrix */
+
+  --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", system-ui, sans-serif;
+  --font-mono: "SF Mono", "JetBrains Mono", "Consolas", "Monaco", monospace;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
+
+  --gap-xs: 4px;
+  --gap-sm: 8px;
+  --gap-md: 16px;
+  --gap-lg: 24px;
+  --gap-xl: 40px;
+}
+
+/* ----- Reset basico ------------------------------------------------------ */
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+
+a {
+  color: var(--accent-2);
+  text-decoration: none;
+}
+a:hover { text-decoration: underline; }
+
+h1, h2, h3, h4 {
+  margin: 0 0 var(--gap-sm);
+  color: var(--text);
+  font-weight: 600;
+  line-height: 1.2;
+}
+h1 { font-size: 28px; }
+h2 { font-size: 22px; }
+h3 { font-size: 18px; }
+h4 { font-size: 16px; }
+
+p { margin: 0 0 var(--gap-md); }
+
+code, pre, kbd {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+/* ----- Layout principal -------------------------------------------------- */
+.kolh-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--gap-lg);
+}
+
+.kolh-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--gap-md);
+  padding: var(--gap-md) 0;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: var(--gap-xl);
+}
+
+.kolh-header__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-md);
+}
+
+.kolh-header__title {
+  font-size: 20px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.kolh-header__subtitle {
+  color: var(--text-dim);
+  font-size: 13px;
+  margin: 0;
+}
+
+.kolh-footer {
+  margin-top: var(--gap-xl);
+  padding: var(--gap-lg) 0;
+  border-top: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* ----- Hero -------------------------------------------------------------- */
+.kolh-hero {
+  text-align: center;
+  padding: var(--gap-xl) var(--gap-md);
+  margin-bottom: var(--gap-xl);
+  background: linear-gradient(180deg, var(--panel) 0%, var(--bg) 100%);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.kolh-hero__title {
+  font-size: 36px;
+  margin-bottom: var(--gap-md);
+  background: linear-gradient(90deg, var(--accent) 0%, var(--purple) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.kolh-hero__subtitle {
+  font-size: 17px;
+  color: var(--text-dim);
+  max-width: 720px;
+  margin: 0 auto var(--gap-lg);
+}
+
+.kolh-hero__stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--gap-lg);
+  margin-top: var(--gap-lg);
+}
+
+.kolh-hero__stat {
+  text-align: center;
+}
+
+.kolh-hero__stat-value {
+  display: block;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--accent-2);
+  font-family: var(--font-mono);
+}
+
+.kolh-hero__stat-label {
+  display: block;
+  font-size: 12px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-top: 4px;
+}
+
+/* ----- Card (componente principal) -------------------------------------- */
+.kolh-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--gap-lg);
+  transition: border-color 0.2s, transform 0.2s;
+  position: relative;
+}
+
+.kolh-card:hover:not(.is-locked) {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+
+.kolh-card.is-locked {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.kolh-card.is-locked::after {
+  content: "BLOQUEADO";
+  position: absolute;
+  top: var(--gap-md);
+  right: var(--gap-md);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--text-dim);
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+}
+
+.kolh-card__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--gap-md);
+  margin-bottom: var(--gap-md);
+}
+
+.kolh-card__title {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0 0 4px;
+  color: var(--text);
+}
+
+.kolh-card__subtitle {
+  font-size: 13px;
+  color: var(--text-dim);
+  margin: 0;
+}
+
+.kolh-card__meta {
+  display: flex;
+  gap: var(--gap-md);
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--text-dim);
+  margin: var(--gap-md) 0;
+}
+
+.kolh-card__meta-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.kolh-card__meta-item strong {
+  color: var(--text);
+  font-family: var(--font-mono);
+}
+
+.kolh-card__body {
+  font-size: 14px;
+  color: var(--text-dim);
+  margin-bottom: var(--gap-md);
+}
+
+.kolh-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-md);
+  margin-top: var(--gap-md);
+}
+
+/* ----- Grid de niveles --------------------------------------------------- */
+.kolh-levels-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--gap-lg);
+  margin-bottom: var(--gap-xl);
+}
+
+/* ----- Badges ------------------------------------------------------------ */
+.kolh-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  font-family: var(--font-mono);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  border-radius: 999px;
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.kolh-badge--accent { background: var(--accent); color: #fff; border-color: var(--accent); }
+.kolh-badge--green { background: rgba(63, 185, 80, 0.15); color: var(--green); border-color: var(--green); }
+.kolh-badge--yellow { background: rgba(210, 153, 34, 0.15); color: var(--yellow); border-color: var(--yellow); }
+.kolh-badge--red { background: rgba(248, 81, 73, 0.15); color: var(--red); border-color: var(--red); }
+.kolh-badge--purple { background: rgba(188, 140, 255, 0.15); color: var(--purple); border-color: var(--purple); }
+.kolh-badge--dim { background: transparent; color: var(--text-dim); }
+
+/* ----- Botones ----------------------------------------------------------- */
+.kolh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gap-sm);
+  padding: 8px 16px;
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 500;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, opacity 0.2s;
+  text-decoration: none;
+  user-select: none;
+}
+
+.kolh-btn:disabled, .kolh-btn.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.kolh-btn-primary {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+.kolh-btn-primary:hover:not(:disabled):not(.is-disabled) {
+  background: var(--accent-2);
+  border-color: var(--accent-2);
+}
+
+.kolh-btn-secondary {
+  background: var(--panel-2);
+  color: var(--text);
+  border-color: var(--border);
+}
+.kolh-btn-secondary:hover:not(:disabled):not(.is-disabled) {
+  border-color: var(--accent);
+  color: var(--accent-2);
+}
+
+.kolh-btn-ghost {
+  background: transparent;
+  color: var(--text-dim);
+  border-color: transparent;
+}
+.kolh-btn-ghost:hover:not(:disabled):not(.is-disabled) {
+  color: var(--text);
+  background: var(--panel-2);
+}
+
+/* ----- Barra de progreso ------------------------------------------------- */
+.kolh-progress {
+  width: 100%;
+  height: 6px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+  position: relative;
+}
+
+.kolh-progress__bar {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent) 0%, var(--green) 100%);
+  border-radius: 999px;
+  transition: width 0.4s ease;
+}
+
+.kolh-progress__label {
+  font-size: 11px;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  margin-top: 4px;
+  display: block;
+}
+
+/* ----- Bloques de codigo ------------------------------------------------- */
+.kolh-code-block {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: var(--gap-md);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text);
+  overflow-x: auto;
+  white-space: pre;
+  margin: var(--gap-md) 0;
+}
+
+.kolh-code-inline {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 1px 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--accent-2);
+}
+
+/* ----- Cajas tematicas (mnemonic, practice, warning, error) -------------- */
+.kolh-mnemonic,
+.kolh-practice,
+.kolh-warning,
+.kolh-error {
+  border-radius: var(--radius-sm);
+  padding: var(--gap-md);
+  margin: var(--gap-md) 0;
+  font-size: 14px;
+}
+
+.kolh-mnemonic {
+  border: 1px dashed var(--accent);
+  background: rgba(36, 150, 237, 0.06);
+}
+.kolh-mnemonic::before {
+  content: "REGLA NEMOTECNICA";
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--accent-2);
+  margin-bottom: 6px;
+}
+
+.kolh-practice {
+  border: 1px solid var(--green);
+  background: rgba(63, 185, 80, 0.06);
+}
+.kolh-practice::before {
+  content: "PRACTICA";
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--green);
+  margin-bottom: 6px;
+}
+
+.kolh-warning {
+  border: 1px solid var(--yellow);
+  background: rgba(210, 153, 34, 0.06);
+}
+.kolh-warning::before {
+  content: "ATENCION";
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--yellow);
+  margin-bottom: 6px;
+}
+
+.kolh-error {
+  border: 1px solid var(--red);
+  background: rgba(248, 81, 73, 0.06);
+}
+.kolh-error::before {
+  content: "ERROR";
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--red);
+  margin-bottom: 6px;
+}
+
+/* ----- Quick links ------------------------------------------------------- */
+.kolh-quicklinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-md);
+  justify-content: center;
+  padding: var(--gap-lg) 0;
+}
+
+.kolh-quicklink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-sm);
+  padding: var(--gap-sm) var(--gap-md);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 13px;
+  text-decoration: none;
+  transition: border-color 0.2s, color 0.2s;
+}
+.kolh-quicklink:hover {
+  border-color: var(--accent);
+  color: var(--accent-2);
+  text-decoration: none;
+}
+
+/* ----- Terminal embed (preparado para Fase 1b) -------------------------- */
+.kolh-terminal-wrapper {
+  background: var(--terminal-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--gap-sm);
+  margin: var(--gap-md) 0;
+  font-family: var(--font-mono);
+}
+
+.kolh-terminal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px var(--gap-sm) var(--gap-sm);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: var(--gap-sm);
+  font-size: 11px;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+/* ----- Sidebar (preparado para Fase 2) ----------------------------------- */
+.kolh-sidebar {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--gap-md);
+  font-size: 14px;
+}
+
+.kolh-sidebar__module {
+  margin-bottom: var(--gap-md);
+}
+
+.kolh-sidebar__module-title {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-dim);
+  margin-bottom: var(--gap-sm);
+  font-weight: 600;
+}
+
+.kolh-sidebar__lesson {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-sm);
+  padding: 6px var(--gap-sm);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  color: var(--text-dim);
+  transition: background 0.15s, color 0.15s;
+}
+.kolh-sidebar__lesson:hover {
+  background: var(--panel-2);
+  color: var(--text);
+}
+.kolh-sidebar__lesson.is-active {
+  background: var(--panel-2);
+  color: var(--accent-2);
+  border-left: 2px solid var(--accent);
+}
+.kolh-sidebar__lesson.is-completed { color: var(--green); }
+.kolh-sidebar__lesson.is-locked { opacity: 0.4; cursor: not-allowed; }
+
+/* ----- Utilidades -------------------------------------------------------- */
+.kolh-text-dim { color: var(--text-dim); }
+.kolh-text-accent { color: var(--accent-2); }
+.kolh-text-green { color: var(--green); }
+.kolh-text-yellow { color: var(--yellow); }
+.kolh-text-red { color: var(--red); }
+.kolh-text-purple { color: var(--purple); }
+.kolh-text-mono { font-family: var(--font-mono); }
+.kolh-text-center { text-align: center; }
+
+.kolh-mt-sm { margin-top: var(--gap-sm); }
+.kolh-mt-md { margin-top: var(--gap-md); }
+.kolh-mt-lg { margin-top: var(--gap-lg); }
+.kolh-mb-sm { margin-bottom: var(--gap-sm); }
+.kolh-mb-md { margin-bottom: var(--gap-md); }
+.kolh-mb-lg { margin-bottom: var(--gap-lg); }
+
+.kolh-flex { display: flex; }
+.kolh-flex-between { display: flex; justify-content: space-between; align-items: center; }
+.kolh-gap-sm { gap: var(--gap-sm); }
+.kolh-gap-md { gap: var(--gap-md); }
+
+/* ----- Responsive -------------------------------------------------------- */
+@media (max-width: 720px) {
+  .kolh-container { padding: var(--gap-md); }
+  .kolh-hero__title { font-size: 26px; }
+  .kolh-hero__subtitle { font-size: 14px; }
+  .kolh-hero__stats { gap: var(--gap-md); }
+  .kolh-hero__stat-value { font-size: 22px; }
+  .kolh-header { flex-direction: column; align-items: flex-start; }
+  .kolh-levels-grid { grid-template-columns: 1fr; }
+}
+
+/* ----- Scrollbar dark (webkit) ------------------------------------------ */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--panel-2); border-radius: 999px; border: 2px solid var(--bg); }
+::-webkit-scrollbar-thumb:hover { background: var(--border); }

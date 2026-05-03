@@ -1,0 +1,4 @@
+{
+  "id": "ejercicio-1.2.4-03",
+  "descripcion": "Buscar palabra dentro de /etc/passwd con grep."
+}

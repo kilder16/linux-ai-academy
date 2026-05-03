@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KOLH Academy - Commands Test (Fase 1c)</title>
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.min.css" />
+  <link rel="stylesheet" href="styles.css" />
+
+  <style>
+    .test-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+      gap: var(--gap-lg);
+      margin-top: var(--gap-md);
+    }
+    @media (max-width: 1024px) {
+      .test-layout { grid-template-columns: 1fr; }
+    }
+    #terminal {
+      padding: 8px;
+      min-height: 520px;
+    }
+    #terminal .xterm-viewport { overflow-y: auto; }
+    .term-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--gap-sm);
+      margin-top: var(--gap-md);
+    }
+    .examples-panel {
+      max-height: 700px;
+      overflow-y: auto;
+      padding-right: var(--gap-sm);
+    }
+    .cmd-group {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: var(--gap-md);
+      margin-bottom: var(--gap-md);
+    }
+    .cmd-group__header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: var(--gap-sm);
+    }
+    .cmd-group__name {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--accent-2);
+      font-size: 14px;
+    }
+    .cmd-group__desc {
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-bottom: var(--gap-sm);
+    }
+    .cmd-group__examples {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .cmd-example {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 6px 10px;
+      background: var(--code-bg);
+      color: var(--green);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .cmd-example:hover {
+      border-color: var(--accent);
+      background: var(--panel-2);
+    }
+    .cmd-example::before { content: '$ '; color: var(--text-dim); }
+    .state-panel {
+      margin-top: var(--gap-md);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: var(--gap-md);
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .state-panel pre { margin: 0; color: var(--text-dim); white-space: pre-wrap; word-break: break-all; }
+    .state-panel strong { color: var(--accent-2); }
+  </style>
+</head>
+<body>
+  <div class="kolh-container">
+
+    <header class="kolh-header">
+      <div class="kolh-header__brand">
+        <span class="kolh-badge kolh-badge--green">FASE 1C</span>
+        <div>
+          <h1 class="kolh-header__title">Commands Test - Validacion Fase 1c</h1>
+          <p class="kolh-header__subtitle">15 comandos reales + stubs + progress + validator + content-loader.</p>
+        </div>
+      </div>
+      <a href="../index.html" class="kolh-btn kolh-btn-secondary">Volver al portal</a>
+    </header>
+
+    <section>
+      <div class="kolh-warning">
+        <strong>Como usar:</strong> haz clic en cualquier ejemplo del panel derecho para ejecutarlo en la
+        terminal. Tambien puedes escribir directamente. Algunos ejemplos modifican el FS;
+        usa <code class="kolh-code-inline">Resetear FS</code> para volver al estado inicial.
+        Los stubs de comandos no implementados (ps, systemctl, etc.) muestran un mensaje claro.
+      </div>
+
+      <div class="test-layout">
+
+        <!-- Columna izquierda: terminal -->
+        <div>
+          <div class="kolh-terminal-wrapper">
+            <div class="kolh-terminal-header">
+              <span>kolh@rocky-vm - 15 comandos activos</span>
+              <span id="status">Inicializando...</span>
+            </div>
+            <div id="terminal"></div>
+          </div>
+          <div class="term-controls">
+            <button id="reset-fs" class="kolh-btn kolh-btn-secondary">Resetear FS</button>
+            <button id="reset-shell" class="kolh-btn kolh-btn-secondary">Resetear shell (cd ~)</button>
+            <button id="toggle-root" class="kolh-btn kolh-btn-secondary">Toggle root</button>
+            <button id="reset-progress" class="kolh-btn kolh-btn-ghost">Reset progress</button>
+            <button id="show-stats" class="kolh-btn kolh-btn-ghost">Ver stats</button>
+          </div>
+          <div class="state-panel" id="state-panel">
+            <strong>Estado:</strong>
+            <pre id="state-content">cargando...</pre>
+          </div>
+        </div>
+
+        <!-- Columna derecha: ejemplos por comando -->
+        <div class="examples-panel" id="examples-panel">
+          <!-- Se rellena via JS -->
+        </div>
+
+      </div>
+    </section>
+
+    <footer class="kolh-footer">
+      Test page - Fase 1c &middot; KOLH Academy
+    </footer>
+
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.min.js"></script>
+
+  <script type="module">
+    import { createFilesystem } from './filesystem.js';
+    import { createTerminal } from './terminal.js';
+    import { registerAllCommands, REAL_NAMES, STUB_NAMES } from './commands/index.js';
+    import * as Progress from './progress.js';
+    import { validate } from './validator.js';
+    import * as Loader from './content-loader.js';
+
+    const statusEl = document.getElementById('status');
+    let fs, term, initialSnapshot, initialShellSnap;
+
+    /* ----- Datos de ejemplos (declarado antes del try para evitar TDZ con buildExamples) ----- */
+    const EXAMPLES = [
+      ['pwd', 'Print Working Directory', [
+        'pwd'
+      ]],
+      ['cd', 'Change Directory (sin args -> HOME)', [
+        'cd /etc',
+        'cd ..',
+        'cd ~',
+        'cd /no/existe',
+        'cd /etc/passwd'
+      ]],
+      ['ls', 'List directory contents', [
+        'ls',
+        'ls /etc',
+        'ls -la',
+        'ls -lh /etc',
+        'ls -la /home/kolh',
+        'ls -1 /etc',
+        'ls /etc/passwd /etc/group',
+        'ls /no/existe'
+      ]],
+      ['mkdir', 'Make directories', [
+        'mkdir /tmp/prueba',
+        'mkdir -p /tmp/a/b/c',
+        'mkdir /tmp/prueba',
+        'mkdir -m 700 /tmp/secret'
+      ]],
+      ['rmdir', 'Remove EMPTY directories', [
+        'rmdir /tmp/prueba',
+        'rmdir -p /tmp/a/b/c',
+        'rmdir /etc'
+      ]],
+      ['rm', 'Remove files (use -r para dirs)', [
+        'rm /tmp/foo',
+        'rm -f /no/existe',
+        'rm -rf /tmp/a',
+        'rm /etc',
+        'rm -rf /'
+      ]],
+      ['touch', 'Crea archivo o actualiza mtime', [
+        'touch /tmp/nuevo.txt',
+        'touch /tmp/a.txt /tmp/b.txt /tmp/c.txt',
+        'touch -c /tmp/no/existe'
+      ]],
+      ['cat', 'Concatena y muestra archivos', [
+        'cat /etc/os-release',
+        'cat /etc/hostname',
+        'cat -n /home/kolh/notas.txt',
+        'cat /etc/passwd /etc/hostname',
+        'cat /no/existe',
+        'cat /etc'
+      ]],
+      ['cp', 'Copia archivos/dirs', [
+        'cp /etc/hostname /tmp/host',
+        'cp /etc/hostname /etc/hosts /tmp/',
+        'cp -r /home/kolh/scripts /tmp/',
+        'cp /no/existe /tmp/'
+      ]],
+      ['mv', 'Mueve o renombra', [
+        'mv /tmp/host /tmp/host.bak',
+        'mv /tmp/host.bak /tmp/scripts/',
+        'mv /no/existe /tmp/'
+      ]],
+      ['chmod', 'Cambia permisos', [
+        'chmod 644 /home/kolh/notas.txt',
+        'chmod 755 /home/kolh/scripts/hola.sh',
+        'chmod u+x /home/kolh/notas.txt',
+        'chmod go-w /home/kolh/notas.txt',
+        'chmod -R 755 /home/kolh/documentos',
+        'chmod 999 /etc/hostname'
+      ]],
+      ['chown', 'Cambia owner/group (necesita root)', [
+        'chown nginx /home/kolh/notas.txt',
+        'chown kolh:kolh /home/kolh/notas.txt'
+      ]],
+      ['echo', 'Imprime argumentos', [
+        'echo Hola mundo',
+        'echo -n sin newline',
+        'echo -e "linea1\\nlinea2\\ttab"',
+        'echo "comillas dobles funcionan"'
+      ]],
+      ['whoami', 'Quien soy', [
+        'whoami'
+      ]],
+      ['clear', 'Limpia pantalla', [
+        'clear'
+      ]],
+      ['stubs', 'Comandos no implementados (devuelven mensaje)', [
+        'systemctl status nginx',
+        'ps aux',
+        'ip addr',
+        'grep root /etc/passwd',
+        'vim /tmp/x'
+      ]],
+      ['secuencia chmod completa', 'Workflow tipico de chmod', [
+        'cd /tmp',
+        'touch myapp.conf',
+        'ls -l myapp.conf',
+        'chmod 640 myapp.conf',
+        'ls -l myapp.conf',
+        'chmod g-r myapp.conf',
+        'ls -l myapp.conf'
+      ]]
+    ];
+
+    try {
+      fs = createFilesystem();
+      initialSnapshot = fs.snapshot();
+
+      term = createTerminal({
+        container: document.getElementById('terminal'),
+        fs,
+        hostname: 'rocky-vm',
+        user: 'kolh',
+        options: { rows: 26, cols: 100 }
+      });
+      registerAllCommands(term);
+      term.start();
+      initialShellSnap = term.snapshot();
+
+      // Globals para debugging
+      window.kolhFs = fs;
+      window.kolhTerm = term;
+      window.kolhProgress = Progress;
+      window.kolhValidate = validate;
+      window.kolhLoader = Loader;
+
+      statusEl.textContent = 'Conectado';
+      statusEl.style.color = 'var(--green)';
+
+      buildExamples();
+      updateState();
+      setInterval(updateState, 1000);
+    } catch (err) {
+      console.error(err);
+      statusEl.textContent = 'Error: ' + err.message;
+      statusEl.style.color = 'var(--red)';
+      const t = document.getElementById('terminal');
+      t.style.padding = '20px';
+      t.style.color = '#f85149';
+      t.textContent = err.message;
+    }
+
+    /* ----- Botones de control ----- */
+    document.getElementById('reset-fs').addEventListener('click', () => {
+      fs.restore(initialSnapshot);
+      term.exec('echo "[FS reseteado al estado inicial]"');
+    });
+    document.getElementById('reset-shell').addEventListener('click', () => {
+      term.exec('cd ~');
+    });
+    document.getElementById('toggle-root').addEventListener('click', () => {
+      term.shellState.isRoot = !term.shellState.isRoot;
+      term.exec('whoami');
+    });
+    document.getElementById('reset-progress').addEventListener('click', () => {
+      Progress.resetProgress();
+      term.exec('echo "[Progress reseteado]"');
+      updateState();
+    });
+    document.getElementById('show-stats').addEventListener('click', () => {
+      const s = Progress.getStats();
+      console.table(s.levels);
+      term.exec('echo "[Stats impresas en la consola del navegador (F12)]"');
+    });
+
+    function updateState() {
+      if (!term) return;
+      const s = term.shellState;
+      const stats = Progress.getStats();
+      document.getElementById('state-content').textContent =
+`cwd:           ${s.cwd}
+user:          ${s.user}${s.isRoot ? ' (root activo)' : ''}
+exitCode:      ${s.exitCode}
+history.size:  ${s.history.length}
+achievements:  ${stats.achievements}
+totalTime(s):  ${stats.totalTime}`;
+    }
+
+    /* ----- Generacion del panel de ejemplos ----- */
+    function buildExamples() {
+      const panel = document.getElementById('examples-panel');
+      panel.innerHTML = '';
+      for (const [name, desc, examples] of EXAMPLES) {
+        const group = document.createElement('div');
+        group.className = 'cmd-group';
+        group.innerHTML = `
+          <div class="cmd-group__header">
+            <span class="cmd-group__name">${name}</span>
+          </div>
+          <div class="cmd-group__desc">${desc}</div>
+          <div class="cmd-group__examples"></div>
+        `;
+        const list = group.querySelector('.cmd-group__examples');
+        for (const ex of examples) {
+          const btn = document.createElement('button');
+          btn.className = 'cmd-example';
+          btn.textContent = ex;
+          btn.title = 'Click para ejecutar';
+          btn.addEventListener('click', () => term.exec(ex));
+          list.appendChild(btn);
+        }
+        panel.appendChild(group);
+      }
+    }
+  </script>
+</body>
+</html>

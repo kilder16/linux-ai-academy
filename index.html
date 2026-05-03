@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KOLH Academy - Linux + Docker + IA</title>
+  <meta name="description" content="Plataforma educativa para dominar Linux, Docker y despliegue de IA en 4 niveles progresivos." />
+  <link rel="stylesheet" href="shared/styles.css" />
+</head>
+<body>
+  <div class="kolh-container">
+
+    <header class="kolh-header">
+      <div class="kolh-header__brand">
+        <span class="kolh-badge kolh-badge--accent">KOLH ACADEMY</span>
+        <div>
+          <h1 class="kolh-header__title">Linux + Docker + IA</h1>
+          <p class="kolh-header__subtitle">Programa intensivo de 4 niveles para dominio integral</p>
+        </div>
+      </div>
+      <div class="kolh-flex kolh-gap-md">
+        <a href="docs/setup-gpu-nvidia.md" class="kolh-btn kolh-btn-ghost">Setup GPU</a>
+        <a href="PROMPT_MAESTRO.md" class="kolh-btn kolh-btn-ghost">Spec</a>
+      </div>
+    </header>
+
+    <section class="kolh-hero">
+      <h2 class="kolh-hero__title">Domina Linux + Docker + IA en 4 niveles</h2>
+      <p class="kolh-hero__subtitle">
+        De cero a desplegar plataformas multi-modelo de IA en produccion.
+        Practica en una terminal Rocky Linux 9 simulada en el navegador,
+        ejecuta proyectos reales en tu VM, y construye un portafolio profesional.
+      </p>
+      <div class="kolh-hero__stats">
+        <div class="kolh-hero__stat">
+          <span class="kolh-hero__stat-value" id="stat-time">0</span>
+          <span class="kolh-hero__stat-label">Segundos invertidos</span>
+        </div>
+        <div class="kolh-hero__stat">
+          <span class="kolh-hero__stat-value" id="stat-progress">0%</span>
+          <span class="kolh-hero__stat-label">Progreso global</span>
+        </div>
+        <div class="kolh-hero__stat">
+          <span class="kolh-hero__stat-value" id="stat-achievements">0</span>
+          <span class="kolh-hero__stat-label">Logros</span>
+        </div>
+        <div class="kolh-hero__stat">
+          <span class="kolh-hero__stat-value" id="stat-completed">0</span>
+          <span class="kolh-hero__stat-label">Lecciones completas</span>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="kolh-mb-md">Tu camino de aprendizaje</h2>
+      <div class="kolh-levels-grid" id="levels-grid">
+        <p class="kolh-text-dim">Cargando niveles...</p>
+      </div>
+    </section>
+
+    <section class="kolh-mt-lg">
+      <h2 class="kolh-mb-md">Recursos rapidos</h2>
+      <div class="kolh-quicklinks">
+        <a href="docs/setup-gpu-nvidia.md" class="kolh-quicklink">GPU NVIDIA en Rocky 9</a>
+        <a href="proyectos-finales/" class="kolh-quicklink">Proyectos finales</a>
+        <a href="PROMPT_MAESTRO.md" class="kolh-quicklink">Especificacion completa</a>
+        <a href="docs/DEPLOY-GITHUB-PAGES.md" class="kolh-quicklink">Deploy a GitHub Pages</a>
+        <button id="export-progress" class="kolh-quicklink" type="button" style="cursor: pointer;">Exportar progreso</button>
+        <button id="import-progress" class="kolh-quicklink" type="button" style="cursor: pointer;">Importar progreso</button>
+        <input id="import-progress-input" type="file" accept="application/json" style="display: none;" />
+      </div>
+    </section>
+
+    <footer class="kolh-footer">
+      Construido con Claude Code &middot; KOLH 2026 &middot; SEDAPAL ETIC
+    </footer>
+
+  </div>
+
+  <script type="module">
+    import * as Progress from './shared/progress.js';
+
+    const LEVEL_DATA = [
+      {
+        num: 1,
+        badge: 'kolh-badge--green',
+        titulo: 'Linux Basico',
+        subtitulo: 'Sobreviviendo en Rocky',
+        desc: 'Filesystem, permisos, usuarios, procesos, systemd y networking. La base solida sobre la que se construye todo lo demas.',
+        duracion: '4 sem',
+        lecciones: 34,
+        ejercicios: 54,
+        path: 'nivel-1-basico/nivel1.html'
+      },
+      {
+        num: 2,
+        badge: 'kolh-badge--accent',
+        titulo: 'Docker Intermedio',
+        subtitulo: 'Contenedores en serio',
+        desc: 'Dockerfile profesional, compose, volumenes, redes, registry privado. Stack completo Postgres + API + Nginx como proyecto final.',
+        duracion: '4 sem',
+        lecciones: 26,
+        ejercicios: 16,
+        path: 'nivel-2-intermedio/nivel2.html'
+      },
+      {
+        num: 3,
+        badge: 'kolh-badge--purple',
+        titulo: 'GPU + IA Local',
+        subtitulo: 'Modelos en tu propia maquina',
+        desc: 'GPU passthrough, Ollama, vLLM, bases vectoriales, RAG completo, monitoring. IA local sin depender de la nube.',
+        duracion: '4 sem',
+        lecciones: 17,
+        ejercicios: 11,
+        path: 'nivel-3-avanzado/nivel3.html'
+      },
+      {
+        num: 4,
+        badge: 'kolh-badge--red',
+        titulo: 'Experto / Plataforma',
+        subtitulo: 'Listo para SEDAPAL',
+        desc: 'Hardening (SELinux, fail2ban), backups serios, k3s, CI/CD, observabilidad completa, tuning. Plataforma multi-modelo presentable.',
+        duracion: '4 sem',
+        lecciones: 20,
+        ejercicios: 5,
+        path: 'nivel-4-experto/nivel4.html'
+      }
+    ];
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function renderLevels() {
+      const grid = document.getElementById('levels-grid');
+      grid.innerHTML = '';
+      const stats = Progress.getStats();
+      const unlocked = Progress.unlockedLevels();
+
+      for (const lvl of LEVEL_DATA) {
+        const lvlStats = stats.levels.find(l => l.level === lvl.num);
+        const isUnlocked = unlocked.includes(lvl.num);
+        const progress = lvlStats ? lvlStats.progress : 0;
+        const started = lvlStats && lvlStats.started;
+        const completed = lvlStats && lvlStats.completed;
+
+        let badgeText = 'No iniciado';
+        let badgeClass = 'kolh-badge--dim';
+        let btnText = 'Comenzar';
+        if (completed) { badgeText = 'Completado'; badgeClass = 'kolh-badge--green'; btnText = 'Repasar'; }
+        else if (started) { badgeText = 'En progreso'; badgeClass = 'kolh-badge--yellow'; btnText = 'Continuar'; }
+
+        const card = document.createElement('article');
+        card.className = 'kolh-card' + (isUnlocked ? '' : ' is-locked');
+        card.dataset.level = lvl.num;
+
+        const lockedNotice = !isUnlocked
+          ? `<div class="kolh-text-dim" style="font-size: 12px; margin-top: var(--gap-sm);">Completa el 80% del Nivel ${lvl.num - 1} para desbloquear.</div>`
+          : '';
+
+        const button = isUnlocked
+          ? `<a href="${escapeHtml(lvl.path)}" class="kolh-btn kolh-btn-primary">${btnText}</a>`
+          : `<button class="kolh-btn kolh-btn-primary is-disabled" disabled>Bloqueado</button>`;
+
+        card.innerHTML = `
+          <div class="kolh-card__header">
+            <div>
+              <span class="kolh-badge ${lvl.badge}">NIVEL ${lvl.num}</span>
+              <h3 class="kolh-card__title kolh-mt-sm">${escapeHtml(lvl.titulo)}</h3>
+              <p class="kolh-card__subtitle">${escapeHtml(lvl.subtitulo)}</p>
+            </div>
+          </div>
+          <div class="kolh-card__body">
+            ${escapeHtml(lvl.desc)}
+            ${lockedNotice}
+          </div>
+          <div class="kolh-card__meta">
+            <span class="kolh-card__meta-item">Duracion: <strong>${lvl.duracion}</strong></span>
+            <span class="kolh-card__meta-item">Lecciones: <strong>${lvl.lecciones}</strong></span>
+            <span class="kolh-card__meta-item">Ejercicios: <strong>${lvl.ejercicios}</strong></span>
+          </div>
+          <div class="kolh-progress">
+            <div class="kolh-progress__bar" style="width: ${progress}%"></div>
+          </div>
+          <span class="kolh-progress__label">${progress}% completado</span>
+          <div class="kolh-card__footer">
+            <span class="kolh-badge ${badgeClass}">${badgeText}</span>
+            ${button}
+          </div>
+        `;
+        grid.appendChild(card);
+      }
+    }
+
+    function renderStats() {
+      const stats = Progress.getStats();
+      let totalLessonsCompleted = 0;
+      const p = Progress.getProgress();
+      for (const lvl of Object.values(p.levels || {})) {
+        for (const mod of Object.values(lvl.modules || {})) {
+          totalLessonsCompleted += Object.values(mod.lessons || {}).filter(l => l.completed).length;
+        }
+      }
+      const totalLessonsExpected = Object.values(Progress.LESSONS_EXPECTED).reduce((a, b) => a + b, 0);
+      const globalPct = totalLessonsExpected ? Math.round((totalLessonsCompleted / totalLessonsExpected) * 100) : 0;
+
+      document.getElementById('stat-time').textContent = stats.totalTime;
+      document.getElementById('stat-progress').textContent = globalPct + '%';
+      document.getElementById('stat-achievements').textContent = stats.achievements;
+      document.getElementById('stat-completed').textContent = totalLessonsCompleted;
+    }
+
+    function setupExportImport() {
+      document.getElementById('export-progress').addEventListener('click', () => {
+        const text = Progress.exportToJSON();
+        const d = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        const ts = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+        const blob = new Blob([text], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `kolh-academy-progreso-${ts}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+
+      const importBtn = document.getElementById('import-progress');
+      const importInput = document.getElementById('import-progress-input');
+      importBtn.addEventListener('click', () => importInput.click());
+      importInput.addEventListener('change', async () => {
+        const file = importInput.files[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const data = JSON.parse(text);
+          const summary = Progress.summarizeImport(data);
+          if (!summary.valid) { alert('Archivo no valido: ' + summary.error); return; }
+          if (confirm(`Importar progreso?\n\nLecciones completadas: ${summary.lessonsCompleted}\nAchievements: ${summary.achievements}\nTiempo total: ${summary.totalTime}s\nExportado: ${summary.exportedAt || 'desconocido'}\n\nEsto sobrescribe tu progreso actual.`)) {
+            Progress.importFromJSON(data);
+            location.reload();
+          }
+        } catch (e) {
+          alert('Error al importar: ' + e.message);
+        }
+        importInput.value = '';
+      });
+    }
+
+    renderLevels();
+    renderStats();
+    setupExportImport();
+
+    window.kolhProgress = Progress;
+  </script>
+
+</body>
+</html>

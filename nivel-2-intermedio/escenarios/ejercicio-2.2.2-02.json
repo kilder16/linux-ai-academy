@@ -1,0 +1,17 @@
+{
+  "id": "ejercicio-2.2.2-02",
+  "descripcion": "Existe /opt/myapp/Dockerfile, vas a contar stages.",
+  "fsExtensions": [
+    {
+      "type": "dir",
+      "path": "/opt/myapp"
+    },
+    {
+      "path": "/opt/myapp/Dockerfile",
+      "content": "# Multi-stage Dockerfile (ejemplo educativo)\nFROM golang:1.21 AS builder\nWORKDIR /src\nCOPY go.mod go.sum ./\nRUN go mod download\nCOPY . .\nRUN CGO_ENABLED=0 go build -o /out/server ./cmd/server\n\nFROM gcr.io/distroless/static-debian12 AS runtime\nCOPY --from=builder /out/server /server\nUSER nonroot\nEXPOSE 8080\nENTRYPOINT [\"/server\"]\n",
+      "perms": "rw-r--r--",
+      "owner": "root",
+      "group": "root"
+    }
+  ]
+}

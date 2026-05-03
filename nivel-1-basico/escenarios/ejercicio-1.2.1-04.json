@@ -1,0 +1,8 @@
+{
+  "id": "ejercicio-1.2.1-04",
+  "descripcion": "El directorio /tmp/practica tiene 3 archivos. Borra solo b.txt.",
+  "preExec": [
+    "mkdir -p /tmp/practica",
+    "touch /tmp/practica/a.txt /tmp/practica/b.txt /tmp/practica/c.txt"
+  ]
+}

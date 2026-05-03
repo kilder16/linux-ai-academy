@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KOLH Academy - Nivel 3: GPU + IA Local</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.min.css" />
+  <link rel="stylesheet" href="../shared/styles.css" />
+  <link rel="stylesheet" href="../shared/level-page.css" />
+</head>
+<body>
+  <div class="kolh-container">
+    <header class="kolh-header">
+      <div class="kolh-header__brand">
+        <span class="kolh-badge kolh-badge--purple">NIVEL 3</span>
+        <div>
+          <h1 class="kolh-header__title">GPU + IA Local - Modelos en tu propia maquina</h1>
+          <p class="kolh-header__subtitle" id="level-stats">Cargando contenido...</p>
+        </div>
+      </div>
+      <div class="kolh-flex kolh-gap-md">
+        <a href="../docs/setup-gpu-nvidia.md" class="kolh-btn kolh-btn-secondary">Setup GPU</a>
+        <a href="../index.html" class="kolh-btn kolh-btn-secondary">Portal</a>
+        <button id="reset-progress" class="kolh-btn kolh-btn-ghost">Reset progress</button>
+      </div>
+    </header>
+
+    <div class="kolh-warning" style="margin-bottom: var(--gap-md);">
+      <strong>Pre-requisito:</strong> este nivel requiere tu Rocky con GPU NVIDIA funcional
+      (driver + CUDA + nvidia-container-toolkit). Si aun no lo tienes, sigue
+      <a href="../docs/setup-gpu-nvidia.md">docs/setup-gpu-nvidia.md</a> antes de empezar.
+    </div>
+
+    <div class="nivel-layout">
+      <aside class="nivel-sidebar">
+        <div class="sidebar-progress">
+          <div class="sidebar-progress__label">Progreso del Nivel 3</div>
+          <div class="kolh-progress">
+            <div class="kolh-progress__bar" id="level-progress-bar" style="width: 0%"></div>
+          </div>
+          <span class="kolh-progress__label" id="level-progress-label">0% completado</span>
+        </div>
+        <div id="modules-tree"></div>
+      </aside>
+      <section class="nivel-content">
+        <div id="lesson-area"><p class="kolh-text-dim">Cargando lecciones...</p></div>
+      </section>
+    </div>
+
+    <footer class="kolh-footer">
+      <div class="import-export-row">
+        <button id="export-progress" class="kolh-btn kolh-btn-ghost">Exportar progreso</button>
+        <button id="import-progress" class="kolh-btn kolh-btn-ghost">Importar progreso</button>
+        <input id="import-progress-input" type="file" accept="application/json" />
+        <span class="lesson-nav__spacer"></span>
+        <span>Construido con Claude Code &middot; KOLH 2026 &middot; SEDAPAL ETIC</span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.min.js"></script>
+  <script type="module">
+    import { initLevelPage } from '../shared/level-page.js';
+    initLevelPage({ levelNum: 3 }).catch(e => {
+      console.error(e);
+      document.getElementById('lesson-area').innerHTML = `<div class="kolh-error">Error: ${e.message}</div>`;
+    });
+  </script>
+</body>
+</html>

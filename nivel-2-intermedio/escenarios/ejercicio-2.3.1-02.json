@@ -1,0 +1,17 @@
+{
+  "id": "ejercicio-2.3.1-02",
+  "descripcion": "Existe /opt/proyecto/compose.yaml, contar servicios.",
+  "fsExtensions": [
+    {
+      "type": "dir",
+      "path": "/opt/proyecto"
+    },
+    {
+      "path": "/opt/proyecto/compose.yaml",
+      "content": "services:\n  db:\n    image: postgres:16\n    environment:\n      POSTGRES_PASSWORD: ${DB_PASSWORD}\n    volumes:\n      - dbdata:/var/lib/postgresql/data\n    healthcheck:\n      test: [\"CMD-SHELL\", \"pg_isready -U postgres\"]\n      interval: 10s\n    restart: unless-stopped\n\n  api:\n    build: ./api\n    depends_on:\n      db: { condition: service_healthy }\n    environment:\n      DATABASE_URL: postgres://postgres:${DB_PASSWORD}@db:5432/app\n    networks: [internal]\n    restart: unless-stopped\n\n  nginx:\n    image: nginx:1.27\n    ports:\n      - \"8080:80\"\n    depends_on:\n      api: { condition: service_started }\n    networks: [internal]\n    restart: unless-stopped\n\nvolumes:\n  dbdata:\n\nnetworks:\n  internal:\n",
+      "perms": "rw-r--r--",
+      "owner": "root",
+      "group": "root"
+    }
+  ]
+}

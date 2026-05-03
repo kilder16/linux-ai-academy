@@ -1,0 +1,29 @@
+# disk-monitor.service
+# Unit file que ejecuta el script de monitoreo una vez (oneshot).
+# El timer (disk-monitor.timer) lo dispara cada hora.
+#
+# Instalar en: /etc/systemd/system/disk-monitor.service
+# Despues:    sudo systemctl daemon-reload
+
+[Unit]
+Description=Disk usage monitor (oneshot per hour)
+Documentation=file:/usr/local/share/doc/disk-monitor.md
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/disk-monitor.sh
+User=root
+StandardOutput=journal
+StandardError=journal
+# Hardening basico (lo ampliaras en Nivel 4)
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/log
+PrivateTmp=true
+ProtectHome=true
+
+[Install]
+# No es estrictamente necesario para un timer-driven service, pero
+# permite habilitarlo manualmente con 'systemctl enable disk-monitor.service'.
+WantedBy=multi-user.target

@@ -1,0 +1,7 @@
+{
+  "id": "ejercicio-1.2.2-03",
+  "descripcion": "Existe /tmp/version.txt; renombralo.",
+  "preExec": [
+    "cp /etc/os-release /tmp/version.txt"
+  ]
+}

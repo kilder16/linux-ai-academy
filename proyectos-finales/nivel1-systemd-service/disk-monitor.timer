@@ -1,0 +1,28 @@
+# disk-monitor.timer
+# Dispara disk-monitor.service cada hora, en el minuto 0.
+# Si el sistema estuvo apagado en el horario, Persistent=true asegura
+# que se ejecute al volver.
+#
+# Instalar en: /etc/systemd/system/disk-monitor.timer
+# Activar:     sudo systemctl enable --now disk-monitor.timer
+
+[Unit]
+Description=Hourly trigger for disk-monitor.service
+
+[Timer]
+# OnCalendar acepta sintaxis tipo cron pero mas legible.
+# 'hourly' es alias para *-*-* *:00:00 (cada hora en el minuto 0).
+OnCalendar=hourly
+
+# Si el sistema estuvo apagado en algun disparo, ejecuta al arrancar.
+Persistent=true
+
+# Anade hasta 5 minutos de jitter para evitar thundering herd si tienes
+# muchas maquinas con el mismo timer.
+RandomizedDelaySec=5min
+
+# Que servicio dispara.
+Unit=disk-monitor.service
+
+[Install]
+WantedBy=timers.target
